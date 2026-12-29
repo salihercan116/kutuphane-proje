@@ -1,6 +1,23 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
-import { DatabaseBackup, Download, ImageUp, KeyRound, Loader2, RefreshCw, RotateCcw, Save, Volume2, VolumeX } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import {
+  Archive,
+  CalendarRange,
+  DatabaseBackup,
+  Download,
+  ImageUp,
+  KeyRound,
+  Loader2,
+  Mail,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  School,
+  ShieldCheck,
+  Volume2,
+  VolumeX,
+  type LucideIcon,
+} from 'lucide-react';
 import { AppLogo } from '../components/AppLogo';
 import { api, download, qs } from '../services/api';
 import { fmtDateTime, fmtSize } from '../services/format';
@@ -14,21 +31,47 @@ import { SchoolYearSettings } from '../components/SchoolYearSettings';
 import { SystemHealth } from '../components/SystemHealth';
 import { MailBackupSettings } from '../components/MailBackupSettings';
 import { UpdateSettings } from '../components/UpdateSettings';
+import { PageTabs } from '../components/PageTabs';
 import { PasswordInput } from '../components/PasswordInput';
 import { isAdmin } from '../utils/permissions';
 import { TableWrap } from '../components/TableWrap';
 
-function Section({ title, description, children, id }: { title: string; description: string; children: ReactNode; id?: string }) {
+/** Ayar bölümü: başlık ve açıklama üstte, alanlar altında tam genişlikte. Seçili olmayan bölüm gizlenir, yazılanlar kaybolmaz. */
+function Section({ active, title, description, children }: { active: boolean; title: string; description: string; children: ReactNode }) {
   return (
-    <section id={id} className="grid grid-cols-1 lg:grid-cols-[calc(300px*var(--genislik))_minmax(0,calc(640px*var(--genislik)))] gap-4 lg:gap-10 py-7 border-b border-line scroll-mt-20">
-      <div>
-        <h2 className="section-title">{title}</h2>
-        <p className="text-13 text-muted mt-1">{description}</p>
-      </div>
-      <div>{children}</div>
+    <section hidden={!active}>
+      <h2 className="section-title">{title}</h2>
+      <p className="text-13 text-muted mt-1 mb-5">{description}</p>
+      {children}
     </section>
   );
 }
+
+type TabKey =
+  | 'okul'
+  | 'egitim-ogretim-yili'
+  | 'hesap'
+  | 'sesler'
+  | 'guncelleme'
+  | 'yedekleme'
+  | 'yedek-dosyalari'
+  | 'eposta-yedekleme'
+  | 'geri-yukleme'
+  | 'sistem-sagligi';
+
+/** Sekmeler (sırasıyla). Personel yalnızca "all" işaretli olanları görür. */
+const TABS: { key: TabKey; label: string; icon: LucideIcon; all?: boolean }[] = [
+  { key: 'okul', label: 'Okul Bilgileri', icon: School },
+  { key: 'egitim-ogretim-yili', label: 'Eğitim Yılı', icon: CalendarRange },
+  { key: 'hesap', label: 'Yönetici Hesabı', icon: KeyRound, all: true },
+  { key: 'sesler', label: 'Bildirim Sesleri', icon: Volume2, all: true },
+  { key: 'guncelleme', label: 'Güncelleme', icon: RefreshCw },
+  { key: 'yedekleme', label: 'Otomatik Yedek', icon: DatabaseBackup },
+  { key: 'yedek-dosyalari', label: 'Yedek Dosyaları', icon: Archive },
+  { key: 'eposta-yedekleme', label: 'E-Posta Yedeği', icon: Mail },
+  { key: 'geri-yukleme', label: 'Geri Yükleme', icon: RotateCcw },
+  { key: 'sistem-sagligi', label: 'Sistem Sağlığı', icon: ShieldCheck },
+];
 
 const FREQ_LABEL: Record<number, string> = { 0: 'Kapalı', 15: '15 Günde Bir', 30: '30 Günde Bir' };
 
@@ -125,23 +168,15 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Başka ekranlardan gelen bağlantılar (ör. /ayarlar#egitim-ogretim-yili) ilgili bölüme kaydırılır
-  const hash = useLocation().hash;
+  // Seçili bölüm adrestedir (?sekme=...). Eski bağlantılar (ör. /ayarlar#yedekleme) da aynı bölümü açar.
+  const { hash } = useLocation();
+  const [searchParams] = useSearchParams();
+  const tabs = TABS.filter((t) => admin || t.all);
+  const wanted = searchParams.get('sekme') || hash.slice(1);
+  const active = (tabs.find((t) => t.key === wanted) ?? tabs[0]).key;
   useEffect(() => {
-    if (!s || !hash) return;
-    const go = () => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
-    go();
-    // Üstteki bölümler (yedek listesi vb.) sonradan yüklenince konum kayabilir: kullanıcı kaydırmadıysa yeniden konumlandır
-    let userMoved = false;
-    const stop = () => (userMoved = true);
-    const events = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
-    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
-    const timers = [300, 800, 1600].map((ms) => window.setTimeout(() => !userMoved && go(), ms));
-    return () => {
-      timers.forEach(clearTimeout);
-      events.forEach((e) => window.removeEventListener(e, stop));
-    };
-  }, [s, hash]);
+    window.scrollTo(0, 0);
+  }, [active]);
 
   const onLogo = (f: File | undefined) => {
     if (!f) return;
@@ -308,15 +343,25 @@ export default function SettingsPage() {
         title="Ayarlar"
         description={
           admin
-            ? 'Okul bilgileri, eğitim öğretim yılı, ödünç süresi, yönetici hesabı, bildirim sesleri, veritabanı yedekleme, güncelleme ve sistem sağlık kontrolü.'
+            ? 'Düzenlemek istediğiniz bölümü seçin.'
             : 'Hesap bilgileriniz ve bildirim sesleri.'
         }
       />
 
+      <PageTabs
+        label="Ayar bölümü seçimi"
+        tabs={tabs.map(({ key, label, icon }, i) => ({
+          to: i === 0 ? '/ayarlar' : `/ayarlar?sekme=${key}`,
+          label: key === 'hesap' && !admin ? 'Hesabım' : label,
+          icon,
+          active: key === active,
+        }))}
+      />
+
       {admin && (
         <>
-          <Section title="Okul ve Kütüphane Bilgileri" description="Bu bilgiler giriş ekranında, üst bölümde ve Excel raporlarında kullanılır.">
-            <div className="space-y-4">
+          <Section active={active === 'okul'} title="Okul ve Kütüphane Bilgileri" description="Bu bilgiler giriş ekranında, üst bölümde ve Excel raporlarında kullanılır.">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
               <div>
                 <label className="label" htmlFor="s-school">Okul Adı</label>
                 <input id="s-school" className="input" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} />
@@ -364,30 +409,35 @@ export default function SettingsPage() {
                   “Ayarları Kaydet” ile uygulanır.
                 </p>
               </div>
-              <button className="btn-primary" onClick={saveGeneral} disabled={savingGeneral}>
-                {savingGeneral ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Ayarları Kaydet
-              </button>
+              <div className="col-span-full">
+                <button className="btn-primary" onClick={saveGeneral} disabled={savingGeneral}>
+                  {savingGeneral ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Ayarları Kaydet
+                </button>
+              </div>
             </div>
           </Section>
 
           <Section
-            id="egitim-ogretim-yili"
+            active={active === 'egitim-ogretim-yili'}
             title="Eğitim Öğretim Yılı"
             description="Raporlar ekranındaki eğitim öğretim yılı raporlarının başlangıç ve bitiş günü. Değişiklik yalnızca raporların tarih aralığını etkiler; kayıtlar değişmez."
           >
             <SchoolYearSettings initialStart={s.schoolYearStart} initialEnd={s.schoolYearEnd} />
           </Section>
-
         </>
       )}
 
-      <Section title={admin ? 'Yönetici Hesabı' : 'Hesabım'} description="Kullanıcı adını veya şifreyi değiştirmek için mevcut şifrenizi girmeniz gerekir.">
+      <Section active={active === 'hesap'} title={admin ? 'Yönetici Hesabı' : 'Hesabım'} description="Kullanıcı adını veya şifreyi değiştirmek için mevcut şifrenizi girmeniz gerekir.">
         <div className="space-y-4">
-          <div>
-            <label className="label" htmlFor="a-user">{admin ? 'Yönetici Kullanıcı Adı' : 'Kullanıcı Adı'}</label>
-            <input id="a-user" className="input max-w-sm" value={newUser} onChange={(e) => setNewUser(e.target.value)} autoComplete="username" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+            <div>
+              <label className="label" htmlFor="a-user">{admin ? 'Yönetici Kullanıcı Adı' : 'Kullanıcı Adı'}</label>
+              <input id="a-user" className="input" value={newUser} onChange={(e) => setNewUser(e.target.value)} autoComplete="username" />
+            </div>
+            <div>
+              <label className="label" htmlFor="a-cp">Mevcut Şifre</label>
+              <PasswordInput id="a-cp" value={curPass} onChange={(e) => setCurPass(e.target.value)} autoComplete="current-password" />
+            </div>
             <div>
               <label className="label" htmlFor="a-np">Yeni Şifre</label>
               <PasswordInput id="a-np" value={newPass} onChange={(e) => setNewPass(e.target.value)} autoComplete="new-password" />
@@ -397,17 +447,7 @@ export default function SettingsPage() {
               <PasswordInput id="a-np2" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} autoComplete="new-password" />
             </div>
           </div>
-          <p className="text-12 text-muted -mt-2">Şifre en az 8 karakter olmalı, harf ve rakam içermelidir. Şifreyi değiştirmeyecekseniz boş bırakın.</p>
-          <div>
-            <label className="label" htmlFor="a-cp">Mevcut Şifre</label>
-            <PasswordInput
-              id="a-cp"
-              wrapperClassName="max-w-sm"
-              value={curPass}
-              onChange={(e) => setCurPass(e.target.value)}
-              autoComplete="current-password"
-            />
-          </div>
+          <p className="text-12 text-muted">Şifre en az 8 karakter olmalı, harf ve rakam içermelidir. Şifreyi değiştirmeyecekseniz boş bırakın.</p>
           {accErr && <Notice kind="error">{accErr}</Notice>}
           <button className="btn-primary" onClick={saveAccount} disabled={savingAcc || !curPass}>
             {savingAcc ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Hesap Bilgilerini Güncelle
@@ -416,43 +456,46 @@ export default function SettingsPage() {
       </Section>
 
       <Section
+        active={active === 'sesler'}
         title="Bildirim Sesleri"
         description="Kitap kaydı, ödünç verme, iade ve sayım okutmalarında başarı; hatalı işlemlerde uyarı sesi çalınır. Ses dosyaları bilgisayarda saklanır, internet gerekmez."
       >
         <div className="space-y-4">
-          <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={soundOn}
-              aria-label="Bildirim seslerini aç veya kapat"
-              onClick={() => setSoundOn((v) => !v)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                soundOn ? 'bg-primary border-primary' : 'bg-subtle border-line'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full transition-transform ${soundOn ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted'}`}
-              />
-            </button>
-            <span className="text-14 font-medium flex items-center gap-1.5">
-              {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />} Bildirim sesleri {soundOn ? 'açık' : 'kapalı'}
-            </span>
-          </label>
-          <div>
-            <label className="label" htmlFor="snd-vol">
-              Ses Seviyesi: <span className="tabular-nums">{soundVol}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 items-center">
+            <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundOn}
+                aria-label="Bildirim seslerini aç veya kapat"
+                onClick={() => setSoundOn((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                  soundOn ? 'bg-primary border-primary' : 'bg-subtle border-line'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full transition-transform ${soundOn ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted'}`}
+                />
+              </button>
+              <span className="text-14 font-medium flex items-center gap-1.5">
+                {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />} Bildirim sesleri {soundOn ? 'açık' : 'kapalı'}
+              </span>
             </label>
-            <input
-              id="snd-vol"
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={soundVol}
-              onChange={(e) => setSoundVol(Number(e.target.value))}
-              className="w-full max-w-sm accent-primary"
-            />
+            <div>
+              <label className="label" htmlFor="snd-vol">
+                Ses Seviyesi: <span className="tabular-nums">{soundVol}</span>
+              </label>
+              <input
+                id="snd-vol"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={soundVol}
+                onChange={(e) => setSoundVol(Number(e.target.value))}
+                className="w-full accent-primary"
+              />
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn-secondary" onClick={() => playSound('success', { test: true, volume: soundVol })}>
@@ -471,7 +514,7 @@ export default function SettingsPage() {
       {admin && (
         <>
           <Section
-            id="yedekleme"
+            active={active === 'yedekleme'}
             title="Otomatik Yedekleme"
             description="Uygulama açıkken yedekleme zamanı geldiğinde veya bir yedek kaçırıldığında veritabanı otomatik olarak yedeklenir ve doğrulanır."
           >
@@ -572,7 +615,7 @@ export default function SettingsPage() {
             )}
           </Section>
 
-          <Section title="Yedek Dosyaları" description="Yedekler doğrulanarak kaydedilir. Bir yedeği bilgisayarınıza indirebilir veya geri yükleyebilirsiniz.">
+          <Section active={active === 'yedek-dosyalari'} title="Yedek Dosyaları" description="Yedekler doğrulanarak kaydedilir. Bir yedeği bilgisayarınıza indirebilir veya geri yükleyebilirsiniz.">
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 <button className="btn-primary" onClick={backupNow} disabled={backingUp || restoring}>
@@ -588,7 +631,7 @@ export default function SettingsPage() {
                   <RefreshCw size={16} /> Yenile
                 </button>
               </div>
-              <TableWrap className="max-h-80 overflow-y-auto">
+              <TableWrap>
                 <table className="table">
                   <thead>
                     <tr>
@@ -640,7 +683,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section
-            id="eposta-yedekleme"
+            active={active === 'eposta-yedekleme'}
             title="E-Postaya Yedek Gönder"
             description="Veritabanının güncel yedeği alınır, bilgisayara kaydedilir ve e-posta ekinde belirlediğiniz adrese gönderilir. İletide tarih, saat ve kayıt özeti yer alır."
           >
@@ -653,6 +696,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            active={active === 'geri-yukleme'}
             title="Yedeği Geri Yükle"
             description="Bilgisayarınızdaki bir yedek dosyasını (.zip veya .db) seçin. Dosyanın bütünlüğü ve sürüm uyumluluğu doğrulanır; geri yüklemeden önce mevcut veritabanının güvenlik yedeği otomatik olarak alınır."
           >
@@ -666,7 +710,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section
-            id="guncelleme"
+            active={active === 'guncelleme'}
             title="Uygulama Güncellemesi"
             description="Yeni sürüm olup olmadığını denetler ve onayınızla kurar. Güncellemeden önce veritabanı yedeklenir; kayıtlar, ayarlar ve yedekler korunur."
           >
@@ -674,7 +718,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section
-            id="sistem-sagligi"
+            active={active === 'sistem-sagligi'}
             title="Sistem Sağlık Kontrolü"
             description="Uygulamanın, veritabanının, yedeklerin ve kayıtların durumunu denetler. Kontroller hiçbir kaydı değiştirmez; sorunlar için önerilen çözüm ve ilgili ekran gösterilir."
           >

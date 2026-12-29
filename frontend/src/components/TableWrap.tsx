@@ -20,8 +20,9 @@ export function TableWrap({ className = '', children }: { className?: string; ch
 
     const update = () => {
       const table = wrap.querySelector('table');
-      if (!table || !wrap.clientWidth) return;
+      // Gizli sekmede genişlik 0'dır; sıfırlanır ki sekme yeniden açılınca tablo baştan ölçülsün
       width = wrap.clientWidth;
+      if (!table || !width) return;
       const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim() ?? '');
       for (const row of table.tBodies[0]?.rows ?? []) {
         [...row.cells].forEach((cell, i) => {

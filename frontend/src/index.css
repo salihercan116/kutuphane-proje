@@ -119,11 +119,6 @@
     background: rgb(var(--scrollbar-thumb-hover));
   }
 
-  /* Tarih seçici simgesi koyu temada görünür olsun */
-  :root[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    opacity: 0.8;
-  }
   /* Açılır menü seçenekleri */
   select option {
     background-color: rgb(var(--c-field));
@@ -322,6 +317,17 @@
     .filters > :first-child:has(input) {
       grid-column: span 2;
     }
+  }
+  /* Tek satırlık filtre çubuğu: alanlar satırı tam doldurur, sığmayan alt satıra geçerken boşluk bırakmaz */
+  .filtre-satiri {
+    @apply flex flex-wrap items-end gap-3;
+  }
+  .filtre-satiri > * {
+    flex: 1 1 calc(115px * var(--genislik));
+    min-width: 0;
+  }
+  .filtre-satiri > .filtre-genis {
+    flex: 2 1 calc(220px * var(--genislik));
   }
   .section-title {
     @apply text-15 font-semibold text-ink;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { api, ApiError, download, qs } from '../services/api';
 import { fmtDate, fmtDateTime, fmtNumber } from '../services/format';
 import type { Book, BookCondition, BookDetail, Category, ConditionLog, Loan, Paged } from '../types';
@@ -80,6 +80,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [sort, setSort] = useState('name_asc');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [data, setData] = useState<Paged<Book, Summary> | null>(null);
@@ -276,6 +277,8 @@ function BookList({ tabs }: { tabs: ReactNode }) {
 
   const filtered = !!(debouncedQ || status !== 'all' || shelf || category || bookType || debouncedAuthor || from || to);
   const anyFilter = filtered || field !== 'all' || sort !== 'name_asc' || q || author;
+  /** "Diğer Filtreler" altında kalan etkin alan sayısı */
+  const moreCount = [field !== 'all', bookType, author.trim(), from, to].filter(Boolean).length;
   const shelfOptions = useMemo(() => shelves, [shelves]);
 
   return (
@@ -329,28 +332,37 @@ function BookList({ tabs }: { tabs: ReactNode }) {
         </span>
       </div>
 
-      <div className="filters">
-        <div>
-          <label className="label" htmlFor="search">Ara (kitap adı, yazar, barkod, kategori, tür, raf, durum)</label>
-          <BarcodeInput id="search" value={q} onChange={setQ} onScan={onScan} large={false} placeholder="Yazarak arayın veya barkod okutun" />
+      <div className="filtre-satiri mb-3">
+        <div className="filtre-genis">
+          <label className="label" htmlFor="search">Ara</label>
+          <BarcodeInput id="search" value={q} onChange={setQ} onScan={onScan} large={false} placeholder="Yazın veya barkod okutun" />
         </div>
         <div>
-          <label className="label" htmlFor="field">Arama Alanı</label>
-          <select id="field" className="input" value={field} onChange={(e) => setField(e.target.value)}>
-            <option value="all">Tüm alanlar</option>
-            <option value="name">Kitap adı</option>
-            <option value="author">Yazar adı</option>
-            <option value="barcode">Barkod kodu</option>
-            <option value="category">Kategori</option>
-            <option value="type">Tür</option>
-            <option value="shelf">Raf numarası</option>
-            <option value="status">Kitap durumu</option>
+          <label className="label" htmlFor="category-filter">Kategori</label>
+          <select
+            id="category-filter"
+            className="input"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setBookType('');
+            }}
+          >
+            <option value="">Tümü</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({fmtNumber(c.bookCount)})
+              </option>
+            ))}
+            <option value={CATEGORY_NONE}>
+              {CATEGORY_NONE_LABEL} ({fmtNumber(noCategory)})
+            </option>
           </select>
         </div>
         <div>
           <label className="label" htmlFor="shelf-filter">Raf</label>
           <select id="shelf-filter" className="input" value={shelf} onChange={(e) => setShelf(e.target.value)}>
-            <option value="">Tüm raflar</option>
+            <option value="">Tümü</option>
             {shelfOptions.map((s) => (
               <option key={s.shelf} value={s.shelf}>
                 {s.shelf} ({fmtNumber(s.count)})
@@ -371,9 +383,31 @@ function BookList({ tabs }: { tabs: ReactNode }) {
             <option value="LOST">Kayıp</option>
           </select>
         </div>
-        <div>
-          <label className="label" htmlFor="sort">Sıralama</label>
-          <select id="sort" className="input" value={sort} onChange={(e) => setSort(e.target.value)}>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button className="btn-secondary" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-controls="diger-filtreler">
+            <SlidersHorizontal size={16} /> Diğer Filtreler{moreCount > 0 && ` (${moreCount})`}
+            <ChevronDown size={16} className={`text-muted transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {anyFilter && (
+            <button className="btn-secondary" onClick={clearFilters}>
+              <FilterX size={16} /> Filtreleri Temizle
+            </button>
+          )}
+          <span className="text-14" aria-live="polite">
+            {loading && data ? (
+              <span className="text-muted">Aranıyor...</span>
+            ) : (
+              <>
+                Bulunan: <b>{data ? fmtNumber(data.total) : '—'}</b> kitap
+              </>
+            )}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 max-w-full">
+          <label className="text-13 font-semibold shrink-0" htmlFor="sort">Sıralama</label>
+          <select id="sort" className="input w-56 min-w-0" value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="name_asc">Kitap adı (A → Z)</option>
             <option value="name_desc">Kitap adı (Z → A)</option>
             <option value="author_asc">Yazar adı (A → Z)</option>
@@ -385,71 +419,53 @@ function BookList({ tabs }: { tabs: ReactNode }) {
             <option value="oldest">İlk eklenen</option>
           </select>
         </div>
-        <div>
-          <label className="label" htmlFor="category-filter">Kategori</label>
-          <select
-            id="category-filter"
-            className="input"
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setBookType('');
-            }}
-          >
-            <option value="">Tüm kategoriler</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({fmtNumber(c.bookCount)})
-              </option>
-            ))}
-            <option value={CATEGORY_NONE}>
-              {CATEGORY_NONE_LABEL} ({fmtNumber(noCategory)})
-            </option>
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="type-filter">Tür</label>
-          <select id="type-filter" className="input" value={bookType} onChange={(e) => setBookType(e.target.value)} disabled={!typeOptions.length}>
-            <option value="">{typeOptions.length || !category ? 'Tüm türler' : 'Tür yok'}</option>
-            {typeOptions.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({fmtNumber(t.bookCount)})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="author-filter">Yazar</label>
-          <input
-            id="author-filter"
-            className="input"
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            placeholder="Yazar adının bir bölümü"
-            autoComplete="off"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="from">Kayıt Tarihi (başlangıç)</label>
-          <input id="from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} max={to || undefined} />
-        </div>
-        <div>
-          <label className="label" htmlFor="to">Kayıt Tarihi (bitiş)</label>
-          <input id="to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} min={from || undefined} />
-        </div>
-        <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button className="btn-secondary" onClick={clearFilters} disabled={!anyFilter}>
-            <FilterX size={16} /> Filtreleri Temizle
-          </button>
-          <span className="text-14" aria-live="polite">
-            {loading && data ? (
-              <span className="text-muted">Aranıyor...</span>
-            ) : (
-              <>
-                Bulunan: <b>{data ? fmtNumber(data.total) : '—'}</b> kitap
-              </>
-            )}
-          </span>
+      </div>
+      {/* Daha seyrek kullanılan alanlar; kapalıyken de uygulanır, sayısı düğmede görünür */}
+      <div id="diger-filtreler" hidden={!moreOpen} className="mb-3 p-4 border border-line rounded bg-subtle">
+        <div className="filtre-satiri">
+          <div>
+            <label className="label" htmlFor="field">Arama Alanı</label>
+            <select id="field" className="input" value={field} onChange={(e) => setField(e.target.value)}>
+              <option value="all">Tüm alanlar</option>
+              <option value="name">Kitap adı</option>
+              <option value="author">Yazar adı</option>
+              <option value="barcode">Barkod kodu</option>
+              <option value="category">Kategori</option>
+              <option value="type">Tür</option>
+              <option value="shelf">Raf numarası</option>
+              <option value="status">Kitap durumu</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="type-filter">Tür</label>
+            <select id="type-filter" className="input" value={bookType} onChange={(e) => setBookType(e.target.value)} disabled={!typeOptions.length}>
+              <option value="">{typeOptions.length ? 'Tüm türler' : category ? 'Tür yok' : 'Kategori seçin'}</option>
+              {typeOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({fmtNumber(t.bookCount)})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="author-filter">Yazar</label>
+            <input
+              id="author-filter"
+              className="input"
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              placeholder="Yazar adı"
+              autoComplete="off"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="from">Kayıt (başlangıç)</label>
+            <input id="from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} max={to || undefined} />
+          </div>
+          <div>
+            <label className="label" htmlFor="to">Kayıt (bitiş)</label>
+            <input id="to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} min={from || undefined} />
+          </div>
         </div>
       </div>
       {dateError && (

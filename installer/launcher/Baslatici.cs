@@ -27,9 +27,9 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Kütüphane Uygulaması")]
 [assembly: AssemblyCompany("Okul Kütüphanesi")]
 [assembly: AssemblyCopyright("Okul içi kullanım")]
-[assembly: AssemblyVersion("1.7.2.0")]
-[assembly: AssemblyFileVersion("1.7.2.0")]
-[assembly: AssemblyInformationalVersion("1.7.2")]
+[assembly: AssemblyVersion("1.7.3.0")]
+[assembly: AssemblyFileVersion("1.7.3.0")]
+[assembly: AssemblyInformationalVersion("1.7.3")]
 
 static class Baslatici
 {
