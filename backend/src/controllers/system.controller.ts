@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { getDashboard } from '../services/dashboard.service';
 import { generateReport, REPORT_TYPES } from '../services/report.service';
 import { getSettings, updateSettings, updateSoundSettings } from '../services/settings.service';
-import { updateAccount } from '../services/auth.service';
+import { confirmAdminPassword, updateAccount } from '../services/auth.service';
 import {
   backupFilePath,
   backupStatus,
@@ -18,6 +18,7 @@ import { logActivity } from '../services/activity.service';
 import {
   backupFileQuerySchema,
   backupSettingsSchema,
+  mailSendSchema,
   mailSettingsSchema,
   reportQuerySchema,
   schoolYearQuerySchema,
@@ -172,8 +173,9 @@ export async function saveMailBackup(req: Request, res: Response) {
 }
 
 export async function sendMailBackup(req: Request, res: Response) {
-  const r = await sendBackupNow(req.user!.id);
-  res.json({ ...r, message: `Yedek alındı ve ${r.to} adresine gönderildi: ${r.name}` });
+  const input = mailSendSchema.parse(req.body);
+  await confirmAdminPassword(req.ip || 'bilinmiyor', req.user!.id, input.adminPassword);
+  res.json({ ...(await sendBackupNow(req.user!.id, input)), message: 'Yedek başarıyla gönderildi.' });
 }
 
 export async function downloadBackup(req: Request, res: Response) {

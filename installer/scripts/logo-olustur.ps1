@@ -181,7 +181,7 @@ public static class LogoUretici
             {
                 g.DrawString("Kütüphane", f1, b1, new RectangleF(0, 210 * k, w, 22 * k), sf);
                 g.DrawString("Uygulaması", f1, b1, new RectangleF(0, 230 * k, w, 22 * k), sf);
-                g.DrawString("Sürüm 1.7.3", f2, b2, new RectangleF(0, 260 * k, w, 18 * k), sf);
+                g.DrawString("Sürüm 1.7.4", f2, b2, new RectangleF(0, 260 * k, w, 18 * k), sf);
             }
             bmp.Save(hedef, ImageFormat.Bmp);
         }

@@ -11,7 +11,12 @@ export type SmtpServer = { host: string; port: number; security: 'tls' | 'startt
 export type Mail = { from: string; to: string; subject: string; text: string; attachment: { name: string; type: string; content: Buffer } };
 
 /** Kullanıcıya gösterilebilecek açıklaması olan gönderim hatası */
-export class MailError extends Error {}
+export class MailError extends Error {
+  /** passwordRejected: e-posta hesabının şifresi yeniden istenmeli */
+  constructor(message: string, readonly passwordRejected = false) {
+    super(message);
+  }
+}
 
 const IDLE_MS = Number(process.env.SMTP_TIMEOUT_MS) || 60_000;
 
@@ -110,14 +115,32 @@ function connected(socket: net.Socket, event: 'connect' | 'secureConnect'): Prom
   });
 }
 
+const INSECURE = 'E-posta sunucusuyla güvenli bağlantı kurulamadı.';
+
+/** Oturum açma reddi: sağlayıcıların bilinen yanıtları kullanıcının yapacağı işe çevrilir */
+function authRejected(r: Reply): MailError {
+  const text = r.lines.join(' ');
+  // Outlook.com: "535 5.7.139 Authentication unsuccessful, basic authentication is disabled"
+  if (/5\.7\.139|basic authentication is disabled|SmtpClientAuthentication is disabled/i.test(text)) {
+    return new MailError('Microsoft bu adresten göndermeye izin vermiyor; gönderen olarak Gmail veya Yandex adresi yazın.');
+  }
+  // Gmail: "534 5.7.9 Application-specific password required"
+  if (r.code === 534 || /application-specific password/i.test(text)) {
+    return new MailError('Normal e-posta şifresi kabul edilmiyor, uygulama şifresini girin.', true);
+  }
+  if (r.code === 535) return new MailError('Gönderen adresin şifresi hatalı, lütfen uygulama şifresini kontrol edin.', true);
+  if (r.code >= 400 && r.code < 500) return new MailError('E-posta sunucusu şu anda oturum açmaya izin vermiyor, biraz sonra yeniden deneyin.');
+  return rejected('oturum açmayı', r);
+}
+
 function describe(e: unknown): MailError {
   if (e instanceof MailError) return e;
   const code = (e as NodeJS.ErrnoException)?.code ?? '';
   if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EPIPE'].includes(code)) {
-    return new MailError('E-posta sunucusuna ulaşılamadı. İnternet bağlantısını, sunucu adresini ve bağlantı noktasını kontrol edin.');
+    return new MailError('E-posta sunucusuna ulaşılamadı, internet bağlantınızı kontrol edin.');
   }
   if (/CERT|SELF_SIGNED|ISSUER|ALTNAME/.test(code)) return new MailError('E-posta sunucusunun güvenlik sertifikası doğrulanamadı.');
-  if (/SSL|TLS/.test(code)) return new MailError('Güvenli bağlantı kurulamadı. Bağlantı noktası ile güvenlik türü uyumlu olmalıdır (587 = STARTTLS, 465 = SSL/TLS).');
+  if (/SSL|TLS/.test(code)) return new MailError(INSECURE);
   return new MailError('E-posta gönderilirken beklenmeyen bir hata oluştu.');
 }
 
@@ -126,7 +149,14 @@ function rejected(step: string, r: Reply): MailError {
   return new MailError(`E-posta sunucusu ${step} kabul etmedi (kod ${r.code}).`);
 }
 
-export async function sendMail(server: SmtpServer, mail: Mail): Promise<void> {
+const expect = async (reply: Promise<Reply>, code: number, step: string) => {
+  const r = await reply;
+  if (r.code !== code) throw rejected(step, r);
+  return r;
+};
+
+/** Şifreli bağlantıyı kurup işi yapar; sonuç ne olursa olsun bağlantı kapatılır */
+async function session<T>(server: Pick<SmtpServer, 'host' | 'port' | 'security'>, work: (c: Connection, hello: Reply) => Promise<T>): Promise<T> {
   let conn: Connection | null = null;
   let socket: net.Socket | null = null;
   try {
@@ -134,49 +164,15 @@ export async function sendMail(server: SmtpServer, mail: Mail): Promise<void> {
     socket = server.security === 'tls' ? tls.connect({ port, ...tlsOptions(host), host }) : net.connect({ host, port });
     await connected(socket, server.security === 'tls' ? 'secureConnect' : 'connect');
     const c = (conn = new Connection(socket));
-    const expect = async (reply: Promise<Reply>, code: number, step: string) => {
-      const r = await reply;
-      if (r.code !== code) throw rejected(step, r);
-      return r;
-    };
-
     await expect(c.read(), 220, 'bağlantıyı');
     let hello = await expect(c.send('EHLO [127.0.0.1]'), 250, 'bağlantıyı');
     if (server.security === 'starttls') {
-      if (!hello.lines.some((l) => /^STARTTLS$/i.test(l.trim()))) {
-        throw new MailError('E-posta sunucusu STARTTLS ile güvenli bağlantı sunmuyor. Güvenlik türünü ve bağlantı noktasını kontrol edin.');
-      }
+      if (!hello.lines.some((l) => /^STARTTLS$/i.test(l.trim()))) throw new MailError(INSECURE);
       await expect(c.send('STARTTLS'), 220, 'güvenli bağlantıyı');
       await c.upgrade(host);
       hello = await expect(c.send('EHLO [127.0.0.1]'), 250, 'bağlantıyı');
     }
-
-    const message = buildMessage(mail);
-    const limit = Number(/^SIZE\s+(\d+)/im.exec(hello.lines.join('\n'))?.[1] ?? 0);
-    if (limit && message.length > limit) {
-      throw new MailError(`Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük (en fazla ${Math.floor(limit / 1024 / 1024)} MB).`);
-    }
-
-    const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
-    const methods = /^AUTH[ =](.*)$/im.exec(hello.lines.join('\n'))?.[1].toUpperCase() ?? '';
-    let auth: Reply;
-    if (/\bPLAIN\b/.test(methods)) auth = await c.send(`AUTH PLAIN ${b64(`\0${server.username}\0${server.password}`)}`);
-    else {
-      await expect(c.send('AUTH LOGIN'), 334, 'oturum açma yöntemini');
-      await expect(c.send(b64(server.username)), 334, 'kullanıcı adını');
-      auth = await c.send(b64(server.password));
-    }
-    if (auth.code !== 235) {
-      throw new MailError('E-posta kullanıcı adı veya şifresi kabul edilmedi. Gmail ve benzeri servislerde normal şifre yerine "uygulama şifresi" gerekir.');
-    }
-
-    await expect(c.send(`MAIL FROM:<${mail.from}>`), 250, 'gönderici adresini');
-    await expect(c.send(`RCPT TO:<${mail.to}>`), 250, 'hedef adresi');
-    await expect(c.send('DATA'), 354, 'iletiyi');
-    c.socket.write(message);
-    await expect(c.send('\r\n.'), 250, 'iletiyi');
-    // İleti kabul edildi; vedalaşma yanıtı beklenmez
-    c.socket.write('QUIT\r\n');
+    return await work(c, hello);
   } catch (e) {
     throw describe(e);
   } finally {
@@ -186,6 +182,42 @@ export async function sendMail(server: SmtpServer, mail: Mail): Promise<void> {
     setTimeout(() => s?.destroy(), 2000).unref();
   }
 }
+
+async function login(c: Connection, hello: Reply, { username, password }: SmtpServer) {
+  const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
+  const methods = /^AUTH[ =](.*)$/im.exec(hello.lines.join('\n'))?.[1].toUpperCase() ?? '';
+  let auth: Reply;
+  if (/\bPLAIN\b/.test(methods)) auth = await c.send(`AUTH PLAIN ${b64(`\0${username}\0${password}`)}`);
+  else {
+    auth = await c.send('AUTH LOGIN');
+    if (auth.code === 334) auth = await c.send(b64(username));
+    if (auth.code === 334) auth = await c.send(b64(password));
+  }
+  if (auth.code !== 235) throw authRejected(auth);
+}
+
+/** Sunucu var mı ve şifreli bağlantı sunuyor mu? Şifre gönderilmez. */
+export const canConnect = (server: Pick<SmtpServer, 'host' | 'port' | 'security'>) => session(server, async () => true).catch(() => false);
+
+/** İleti göndermeden e-posta hesabının şifresini dener */
+export const checkLogin = (server: SmtpServer) => session(server, (c, hello) => login(c, hello, server));
+
+export const sendMail = (server: SmtpServer, mail: Mail) =>
+  session(server, async (c, hello) => {
+    const message = buildMessage(mail);
+    const limit = Number(/^SIZE\s+(\d+)/im.exec(hello.lines.join('\n'))?.[1] ?? 0);
+    if (limit && message.length > limit) {
+      throw new MailError(`Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük (en fazla ${Math.floor(limit / 1024 / 1024)} MB).`);
+    }
+    await login(c, hello, server);
+    await expect(c.send(`MAIL FROM:<${mail.from}>`), 250, 'gönderici adresini');
+    await expect(c.send(`RCPT TO:<${mail.to}>`), 250, 'alıcı adresini');
+    await expect(c.send('DATA'), 354, 'iletiyi');
+    c.socket.write(message);
+    await expect(c.send('\r\n.'), 250, 'iletiyi');
+    // İleti kabul edildi; vedalaşma yanıtı beklenmez
+    c.socket.write('QUIT\r\n');
+  });
 
 /** Türkçe karakterli başlık (RFC 2047); 75 karakter sınırı için parçalara bölünür */
 function encodeHeader(text: string): string {

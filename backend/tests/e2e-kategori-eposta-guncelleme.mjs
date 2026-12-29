@@ -2,7 +2,7 @@
  * Kategori/tür, e-postaya yedekleme ve GitHub güncelleme modülünün uçtan uca testleri.
  * Gerçek sunucuyu geçici klasörlerle başlatır; e-posta sunucusu ve GitHub yerel sahte sunuculardır, dışarıya istek gitmez.
  *
- * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [kategori] [gecis] [eposta] [guncelleme]
+ * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [kategori] [gecis] [eposta] [sade] [guncelleme]
  */
 import { execSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import JSZip from 'jszip';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -123,7 +123,7 @@ class App {
 }
 
 // ---------------------------------------------------------------- Sahte e-posta sunucusu
-/** behaviour: noStarttls, rejectAuth, rejectTo, size, silent, loginOnly */
+/** behaviour: noStarttls, rejectAuth, rejectTo, size, silent, loginOnly, only (kabul edilen tek şifre) */
 function smtpServer(implicitTls) {
   const state = { behaviour: {}, mails: [], connections: 0, plainAuth: 0, auth: null };
   const serve = (socket, secure) => {
@@ -135,13 +135,14 @@ function smtpServer(implicitTls) {
     let login = null;
     const b = state.behaviour;
     const say = (t) => s.write(t + '\r\n');
+    const accept = () => say(b.only && state.auth[1] !== b.only ? '535 5.7.8 Username and Password not accepted' : '235 ok');
     const onLine = (line) => {
       if (login) {
         login.push(Buffer.from(line, 'base64').toString('utf8'));
         if (login.length === 1) return say('334 UGFzc3dvcmQ6');
         state.auth = login;
         login = null;
-        return say('235 ok');
+        return accept();
       }
       const cmd = line.split(/[ :]/)[0].toUpperCase();
       if (cmd === 'EHLO') {
@@ -163,13 +164,13 @@ function smtpServer(implicitTls) {
       }
       if (cmd === 'AUTH') {
         if (!encrypted) state.plainAuth++;
-        if (b.rejectAuth) return say('535 5.7.8 Username and Password not accepted');
+        if (b.rejectAuth) return say(b.rejectAuth === true ? '535 5.7.8 Username and Password not accepted' : b.rejectAuth);
         if (/^AUTH LOGIN/i.test(line)) {
           login = [];
           return say('334 VXNlcm5hbWU6');
         }
         state.auth = Buffer.from(line.split(' ')[2], 'base64').toString('utf8').split('\0').slice(1);
-        return say('235 ok');
+        return accept();
       }
       if (cmd === 'RCPT' && b.rejectTo) return say('550 yok');
       if (cmd === 'DATA') {
@@ -372,6 +373,75 @@ async function migrationTest() {
 }
 
 // ---------------------------------------------------------------- E-postaya yedekleme
+async function simpleMailTests() {
+  const smtp = await smtpServer(false);
+  const app = new App('eposta-sade', 3996, { EPOSTA_SUNUCUSU: `localhost:${smtp.port}:starttls` });
+  await app.start();
+  const send = (o = {}) => app.call('POST', '/api/backup/mail/send', { fromAddress: 'ogrenci@gmail.com', toAddress: 'yedek@gmail.com', adminPassword: 'Gizli12345', ...o });
+  const zips = () => fs.readdirSync(app.backups).filter((f) => f.endsWith('.zip'));
+  const status = async () => (await app.call('GET', '/api/backup/mail')).data;
+  try {
+    await app.setup();
+    await test('Yönetici şifresi yanlışsa "Yönetici şifresi hatalı": yedek alınmaz, e-posta sunucusuna bağlanılmaz', async () => {
+      const r = await send({ adminPassword: 'yanlis', mailPassword: SMTP_PASSWORD });
+      assert(r.status === 400 && r.data.message === 'Yönetici şifresi hatalı.' && !r.data.details, JSON.stringify(r.data));
+      assert(!zips().length && !smtp.connections && !(await status()).hasPassword, 'işlem sürdü');
+    });
+    await test('Outlook/Hotmail gönderen şifre sorulmadan tek cümleyle reddedilir', async () => {
+      for (const fromAddress of ['a@outlook.com', 'a@Hotmail.com', 'a@outlook.com.tr', 'a@live.com']) {
+        const r = await send({ fromAddress });
+        assert(r.status === 400 && /Microsoft/.test(r.data.message) && !r.data.details, JSON.stringify(r.data));
+      }
+    });
+    await test('İlk gönderimde e-posta şifresi bir kez sorulur; yanlış şifre kaydedilmez, yedek dosyası birikmez', async () => {
+      const first = await send();
+      assert(first.status === 400 && first.data.details?.code === 'MAIL_PASSWORD' && !smtp.connections, JSON.stringify(first.data));
+      smtp.behaviour = { only: SMTP_PASSWORD };
+      const wrong = await send({ mailPassword: 'baska' });
+      assert(wrong.status === 502 && wrong.data.details?.code === 'MAIL_PASSWORD' && /şifresi hatalı/.test(wrong.data.message), JSON.stringify(wrong.data));
+      assert(!(await status()).hasPassword && !zips().length, 'yanlış şifre kaydedildi veya yedek alındı');
+      smtp.behaviour = { only: 'abcdefghijklmnop' };
+      const ok = await send({ mailPassword: 'abcd efgh ijkl mnop' });
+      assert(ok.status === 200 && ok.data.message === 'Yedek başarıyla gönderildi.' && !JSON.stringify(ok.data).includes('abcdefgh'), JSON.stringify(ok.data));
+      assert(smtp.mails.length === 1 && smtp.mails[0].from === 'ogrenci@gmail.com' && smtp.mails[0].to === 'yedek@gmail.com', 'ileti');
+      assert(parseMail(smtp.mails[0].raw).attachment.content.equals(fs.readFileSync(path.join(app.backups, ok.data.name))), 'ek');
+    });
+    await test('Sonraki gönderimlerde yalnızca üç alan yeter; alıcı değişebilir', async () => {
+      const r = await send({ toAddress: 'mudur@okul.test' });
+      assert(r.status === 200 && smtp.mails.at(-1).to === 'mudur@okul.test', JSON.stringify(r.data));
+    });
+    await test('Başka gönderen adres için şifre yeniden istenir (kayıtlı şifre başka hesapta denenmez)', async () => {
+      const before = smtp.connections;
+      const r = await send({ fromAddress: 'baska@gmail.com' });
+      assert(r.data.details?.code === 'MAIL_PASSWORD' && smtp.connections === before && (await status()).fromAddress === 'ogrenci@gmail.com', JSON.stringify(r.data));
+    });
+    await test('Sonradan iptal edilen e-posta şifresi yeniden sorulur', async () => {
+      smtp.behaviour = { only: 'yeni sifre' };
+      assert((await send()).data.details?.code === 'MAIL_PASSWORD', 'sorulmadı');
+      assert((await send({ mailPassword: 'yeni sifre' })).status === 200 && (await send()).status === 200, 'yeni şifreyle gönderim');
+    });
+    await test('Yönetici şifresi denemeleri sınırlıdır (5 yanlıştan sonra kilit)', async () => {
+      const codes = [];
+      for (let i = 0; i < 6; i++) codes.push((await send({ adminPassword: 'yanlis' + i })).status);
+      assert(codes.join() === '400,400,400,400,400,429' && (await send()).status === 429, codes.join());
+    });
+    await test('E-posta sunucusu adresin uzantısından bulunur', async () => {
+      const m = await import(pathToFileURL(path.join(BACKEND, 'dist', 'utils', 'mailServer.js')).href);
+      const host = (a) => m.default.knownMailHost(a)?.host;
+      assert(host('a@gmail.com') === 'smtp.gmail.com' && host('a@Yandex.com.tr') === 'smtp.yandex.com' && host('a@yahoo.com') === 'smtp.mail.yahoo.com' && host('a@icloud.com') === 'smtp.mail.me.com', 'bilinen uzantı');
+      assert(host('a@okul.test') === undefined && host('a@gmail.com.kotu.test') === undefined, 'bilinmeyen uzantı');
+      const mx = (...e) => m.default.hostFromMx(e)?.host;
+      assert(mx('ASPMX.L.GOOGLE.COM.') === 'smtp.gmail.com' && mx('mx.yandex.net') === 'smtp.yandex.com' && mx('okul-k12.mail.protection.outlook.com') === 'smtp.office365.com', 'posta kaydı');
+      const clean = m.default.cleanAppPassword;
+      assert(clean('smtp.gmail.com', ' abcd efgh  ijkl mnop ') === 'abcdefghijklmnop' && clean('mail.okul.test', 'abcd efgh ijkl mnop') === 'abcdefghijklmnop' && clean('mail.okul.test', 'iki kelime') === 'iki kelime', 'boşluk temizleme');
+      assert(mx('mx.okul.test') === undefined && mx('sahtegoogle.com') === undefined, 'yanlış eşleşme');
+    });
+  } finally {
+    await app.stop();
+    smtp.close();
+  }
+}
+
 async function mailTests() {
   const starttls = await smtpServer(false);
   const implicit = await smtpServer(true);
@@ -388,7 +458,7 @@ async function mailTests() {
     ...o,
   });
   const save = (o) => app.call('PUT', '/api/backup/mail', settings(o));
-  const send = () => app.call('POST', '/api/backup/mail/send');
+  const send = (o = {}, who) => app.call('POST', '/api/backup/mail/send', { fromAddress: 'kutuphane@okul.test', toAddress: 'mudur@okul.test', adminPassword: 'Gizli12345', ...o }, who);
   const zips = () => fs.readdirSync(app.backups).filter((f) => f.endsWith('.zip'));
   try {
     await app.setup();
@@ -401,14 +471,15 @@ async function mailTests() {
       const r = [
         await app.call('GET', '/api/backup/mail', undefined, 'hepsi'),
         await app.call('PUT', '/api/backup/mail', settings({ password: 'x' }), 'hepsi'),
-        await app.call('POST', '/api/backup/mail/send', undefined, 'hepsi'),
-        await app.call('POST', '/api/backup/mail/send', undefined, 'kimse'),
+        await send({}, 'hepsi'),
+        await send({}, 'kimse'),
       ].map((x) => x.status);
       assert(r.join() === '403,403,403,401', r.join());
     });
 
-    await test('Ayarlar eksikken gönderim başlamaz; geçersiz adres ve başlık ekleme denemesi reddedilir', async () => {
-      assert((await send()).status === 400 && zips().length === 0, 'eksik ayarla gönderim');
+    await test('Adres veya yönetici şifresi eksikken gönderim başlamaz; geçersiz adres ve başlık ekleme denemesi reddedilir', async () => {
+      for (const o of [{ fromAddress: '' }, { toAddress: 'yanlis' }, { fromAddress: 'a@b.test\r\nBcc: x@y.test' }, { adminPassword: '' }]) assert((await send(o)).status === 400, 'eksik bilgiyle gönderim');
+      assert(zips().length === 0, 'yedek alındı');
       const r = [];
       for (const o of [{ toAddress: 'yanlis' }, { toAddress: 'a@b.test\r\nBcc: x@y.test' }, { host: 'smtp test' }, { port: 0 }, { security: 'none' }, { frequencyDays: 3 }, { frequencyDays: 1 }]) r.push((await save(o)).status);
       assert(r.every((s) => s === 400), r.join());
@@ -423,9 +494,9 @@ async function mailTests() {
       assert(!JSON.stringify((await app.call('GET', '/api/settings', undefined, 'hepsi')).data).includes('okul.test'), 'personel e-posta ayarını görüyor');
     });
 
-    await test('Şimdi Yedekle ve Maile Gönder (STARTTLS): konu ve gövdede tarih ve özet, ekte geçerli yedek', async () => {
+    await test('Şimdi Yedekle ve Gönder (STARTTLS): konu ve gövdede tarih ve özet, ekte geçerli yedek', async () => {
       const r = await send();
-      assert(r.status === 200, JSON.stringify(r.data));
+      assert(r.status === 200 && r.data.message === 'Yedek başarıyla gönderildi.', JSON.stringify(r.data));
       const m = starttls.mails.at(-1);
       const mail = parseMail(m.raw);
       assert(m.from === 'kutuphane@okul.test' && m.to === 'mudur@okul.test', 'adresler');
@@ -459,10 +530,13 @@ async function mailTests() {
 
     await test('Gönderim hatalarında anlaşılır mesaj; yedek bilgisayarda kalır, şifre açık bağlantıdan gönderilmez', async () => {
       const cases = [
-        [{ rejectAuth: true }, /şifresi kabul edilmedi/],
-        [{ rejectTo: true }, /hedef adresi kabul etmedi/],
+        [{ rejectAuth: true }, /şifresi hatalı, lütfen uygulama şifresini kontrol edin/],
+        [{ rejectAuth: '534-5.7.9 Application-specific password required.\r\n534 5.7.9 yardım' }, /Normal e-posta şifresi kabul edilmiyor/],
+        [{ rejectAuth: '535 5.7.139 Authentication unsuccessful, basic authentication is disabled.' }, /Microsoft bu adresten/],
+        [{ rejectAuth: '454 4.7.0 Too many login attempts' }, /biraz sonra yeniden deneyin/],
+        [{ rejectTo: true }, /alıcı adresini kabul etmedi/],
         [{ size: 1000 }, /boyuttan büyük/],
-        [{ noStarttls: true }, /STARTTLS/],
+        [{ noStarttls: true }, /güvenli bağlantı kurulamadı/],
         [{ silent: true }, /ulaşılamadı/],
       ];
       for (const [behaviour, expected] of cases) {
@@ -471,6 +545,7 @@ async function mailTests() {
         const r = await send();
         assert(r.status === 502 && expected.test(r.data.message), JSON.stringify([behaviour, r.data]));
         assert(zips().length === before + 1 && !r.data.message.includes(SMTP_PASSWORD), 'yedek kalmadı');
+        assert((r.data.details?.code === 'MAIL_PASSWORD') === /şifresi/.test(r.data.message), 'şifre yalnızca reddedildiğinde yeniden sorulur');
       }
       starttls.behaviour = {};
       assert(starttls.plainAuth === 0, 'şifre açık bağlantıdan gönderildi');
@@ -482,7 +557,7 @@ async function mailTests() {
       assert(/sertifikası/.test((await send()).data.message), 'başka ada verilmiş sertifika kabul edildi');
       const s = (await app.call('GET', '/api/backup/mail')).data;
       assert(s.lastError && s.lastErrorAt, 'son hata görünmüyor');
-      assert((await app.call('GET', '/api/activity?action=MAIL_BACKUP_FAILED&pageSize=50')).data.total === 8, 'işlem geçmişi');
+      assert((await app.call('GET', '/api/activity?action=MAIL_BACKUP_FAILED&pageSize=50')).data.total === 11, 'işlem geçmişi');
       await save({ password: SMTP_PASSWORD });
       assert((await send()).status === 200, 'hatadan sonra gönderim');
       assert((await app.call('GET', '/api/backup/mail')).data.lastError === null, 'hata temizlenmedi');
@@ -713,7 +788,7 @@ async function updateTests() {
 }
 
 console.log('Geçici test klasörü:', TMP);
-const ALL = { kategori: categoryTests, gecis: migrationTest, eposta: mailTests, guncelleme: updateTests };
+const ALL = { kategori: categoryTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, guncelleme: updateTests };
 const wanted = process.argv.slice(2);
 const groups = Object.keys(ALL).filter((k) => !wanted.length || wanted.includes(k)).map((k) => ALL[k]);
 const results = await Promise.allSettled(groups.map((g) => g()));

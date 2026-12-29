@@ -34,6 +34,11 @@ function updateRepo(): string {
 
 const sessionHours = Number(process.env.SESSION_HOURS || 12);
 
+function testMailServer() {
+  const [host, port, security] = (process.env.EPOSTA_SUNUCUSU || '').split(':');
+  return host ? { host, port: Number(port), security: security === 'tls' ? ('tls' as const) : ('starttls' as const) } : null;
+}
+
 export const config = {
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || '127.0.0.1',
@@ -45,6 +50,8 @@ export const config = {
   sessionCookie: 'kys_oturum',
   /** Depo backend/package.json > guncellemeDeposu alanındadır (sürüm numarasıyla aynı dosya); api yalnızca testlerde değiştirilir */
   update: { repo: updateRepo(), api: process.env.GUNCELLEME_API || 'https://api.github.com' },
+  /** Yalnızca testlerde: gönderen adresin sunucusu yerine kullanılır (sunucu:port:güvenlik) */
+  mailServer: testMailServer(),
   /** Veri klasörünü tanımlayan kısa özet; gizli bilgi içermez */
   instanceKey: crypto.createHash('sha256').update(dataDir.toLowerCase(), 'utf8').digest('hex').slice(0, 16),
 };

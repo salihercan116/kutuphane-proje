@@ -70,12 +70,21 @@ export const mailSettingsSchema = z.object({
   /** Boş bırakılırsa kayıtlı şifre korunur */
   password: z.string().max(200, 'E-posta şifresi çok uzun.').optional(),
   fromAddress: mailAddress('Gönderen adresi'),
-  toAddress: mailAddress('Hedef adres'),
+  toAddress: mailAddress('Alıcı adresi'),
   frequencyDays: z.union([z.literal(0), z.literal(1), z.literal(7)], {
     errorMap: () => ({ message: 'Otomatik gönderim Kapalı, Günlük veya Haftalık olmalıdır.' }),
   }),
 });
 export type MailSettingsInput = z.infer<typeof mailSettingsSchema>;
+
+/** Yedek Al ve Gönder: mailPassword yalnızca gönderen adres ilk kez kullanılırken gelir */
+export const mailSendSchema = z.object({
+  fromAddress: mailAddress('Gönderen e-posta adresi'),
+  toAddress: mailAddress('Gönderilecek e-posta adresi'),
+  adminPassword: z.string({ required_error: 'Yönetici şifresini girin.' }).min(1, 'Yönetici şifresini girin.').max(200, 'Yönetici şifresi hatalı.'),
+  mailPassword: z.string().max(200, 'E-posta şifresi çok uzun.').optional(),
+});
+export type MailSendInput = z.infer<typeof mailSendSchema>;
 
 export const backupFileQuerySchema = z.object({
   loc: z.enum(['default', 'custom']),

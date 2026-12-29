@@ -33,6 +33,7 @@ import { MailBackupSettings } from '../components/MailBackupSettings';
 import { UpdateSettings } from '../components/UpdateSettings';
 import { PageTabs } from '../components/PageTabs';
 import { PasswordInput } from '../components/PasswordInput';
+import { Switch } from '../components/Switch';
 import { isAdmin } from '../utils/permissions';
 import { TableWrap } from '../components/TableWrap';
 
@@ -462,25 +463,9 @@ export default function SettingsPage() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 items-center">
-            <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={soundOn}
-                aria-label="Bildirim seslerini aç veya kapat"
-                onClick={() => setSoundOn((v) => !v)}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                  soundOn ? 'bg-primary border-primary' : 'bg-subtle border-line'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full transition-transform ${soundOn ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted'}`}
-                />
-              </button>
-              <span className="text-14 font-medium flex items-center gap-1.5">
-                {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />} Bildirim sesleri {soundOn ? 'açık' : 'kapalı'}
-              </span>
-            </label>
+            <Switch checked={soundOn} onChange={setSoundOn} label="Bildirim seslerini aç veya kapat">
+              {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />} Bildirim sesleri {soundOn ? 'açık' : 'kapalı'}
+            </Switch>
             <div>
               <label className="label" htmlFor="snd-vol">
                 Ses Seviyesi: <span className="tabular-nums">{soundVol}</span>
@@ -685,7 +670,7 @@ export default function SettingsPage() {
           <Section
             active={active === 'eposta-yedekleme'}
             title="E-Postaya Yedek Gönder"
-            description="Veritabanının güncel yedeği alınır, bilgisayara kaydedilir ve e-posta ekinde belirlediğiniz adrese gönderilir. İletide tarih, saat ve kayıt özeti yer alır."
+            description="Üç alanı doldurup düğmeye basın; kütüphanenin güncel yedeği e-postayla gönderilir."
           >
             <MailBackupSettings
               onSent={() => {

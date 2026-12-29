@@ -118,6 +118,18 @@ export async function login(ip: string, username: string, password: string) {
   return { user: toSessionUser(user), ...session };
 }
 
+/** Önemli işlemlerde güvenlik onayı: oturumdaki yöneticinin kendi şifresi. Deneme sınırı girişle ortaktır. */
+export async function confirmAdminPassword(ip: string, userId: number, password: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError(401, 'Oturum geçersiz.');
+  checkLocked(ip, user.username);
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    registerFailure(ip, user.username);
+    throw new AppError(400, 'Yönetici şifresi hatalı.');
+  }
+  clearFailures(ip, user.username);
+}
+
 export async function updateAccount(
   userId: number,
   input: { currentPassword: string; newUsername?: string; newPassword?: string },
