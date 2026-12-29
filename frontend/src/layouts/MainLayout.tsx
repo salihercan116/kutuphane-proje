@@ -74,7 +74,7 @@ function NavEntry({ item: { to, label, icon: Icon }, nested = false }: { item: N
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-3 rounded leading-tight py-1 ${nested ? 'min-h-9 text-13.5' : 'min-h-10 text-14'} ${
+        `flex items-center gap-3 px-3 rounded leading-tight py-0.5 ${nested ? 'menu-satir-alt text-13.5' : 'menu-satir text-14'} ${
           isActive ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
         }`
       }
@@ -103,7 +103,7 @@ function NavSection({ group: { label, icon: Icon, children } }: { group: NavGrou
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={listId}
-        className={`w-full flex items-center gap-3 h-10 px-3 rounded text-14 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
+        className={`w-full flex items-center gap-3 menu-satir px-3 rounded text-14 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
       >
         <Icon size={18} strokeWidth={1.9} className="shrink-0" />
         <span className="flex-1 truncate text-left">{label}</span>
@@ -177,14 +177,14 @@ export function MainLayout() {
         <li className="pt-2 mt-2 border-t border-line">
           <button
             onClick={() => setConfirmLogout(true)}
-            className="w-full flex items-center gap-3 h-10 px-3 rounded text-14 text-ink hover:bg-card"
+            className="w-full flex items-center gap-3 menu-satir px-3 rounded text-14 text-ink hover:bg-card"
           >
             <LogOut size={18} strokeWidth={1.9} />
             Çıkış Yap
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.1</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.2</div>
     </nav>
   );
 
@@ -207,7 +207,7 @@ export function MainLayout() {
       )}
 
       <div className="menu:pl-menu min-h-full flex flex-col">
-        <header className="sticky top-0 z-20 h-16 bg-page border-b border-line flex items-center gap-3 px-4 md:px-8">
+        <header className="sticky top-0 z-20 h-16 bg-page border-b border-line flex items-center gap-3 px-4 md:px-6">
           <button className="menu:hidden p-2 -ml-2" onClick={() => setOpen(true)} aria-label="Menüyü aç">
             <Menu size={22} />
           </button>
@@ -227,7 +227,7 @@ export function MainLayout() {
             </div>
           </div>
         </header>
-        <main className="flex-1 px-4 md:px-8 py-6 md:py-8 w-full max-w-[calc(1600px*var(--genislik))]">
+        <main className="flex-1 px-4 md:px-6 py-6 md:py-8 w-full max-w-[calc(1600px*var(--genislik))]">
           {canOpen(user, location.pathname) ? (
             <Outlet />
           ) : (

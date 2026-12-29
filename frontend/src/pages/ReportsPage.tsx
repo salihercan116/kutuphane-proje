@@ -229,7 +229,7 @@ function SchoolYearSection() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <div>
+        <div className="max-w-full">
           <label className="label" htmlFor="sy-mode">Dönem</label>
           <select id="sy-mode" className="input w-56 max-w-full" value={mode} onChange={(e) => setMode(e.target.value as 'year' | 'custom')}>
             <option value="year">Eğitim öğretim yılı</option>
@@ -239,10 +239,10 @@ function SchoolYearSection() {
         {mode === 'year' ? (
           <div className="max-w-full">
             <label className="label" htmlFor="sy-year">Eğitim Öğretim Yılı</label>
-            <select id="sy-year" className="input w-80 max-w-full" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
+            <select id="sy-year" className="input w-64 max-w-full" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
               {opts?.years.map((y) => (
                 <option key={y.startYear} value={y.startYear}>
-                  {y.label} ({fmtDate(y.from)} – {fmtDate(y.to)})
+                  {y.label} ({fmtDate(y.from).slice(0, 5)} – {fmtDate(y.to).slice(0, 5)})
                 </option>
               ))}
             </select>

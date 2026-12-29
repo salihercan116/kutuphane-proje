@@ -1,9 +1,9 @@
 /**
  * ARAYÜZ ÖLÇEĞİ — bütün yazı, simge ve kutu boyutları bu tek sayıdan hesaplanır.
- * 1 = özgün boyut, 1.15 = %15 büyük. Önerilen aralık: 1.15 – 1.25.
+ * 1 = özgün boyut, 1.35 = %35 büyük. Önerilen aralık: 1.15 – 1.4.
  * Değiştirdikten sonra arayüzü yeniden derleyin (scripts\derle.bat).
  */
-export const OLCEK = 1.15;
+export const OLCEK = 1.35;
 
 /**
  * Sayıdan türeyen oranlar (normalde değiştirilmez):

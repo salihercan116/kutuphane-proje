@@ -40,8 +40,8 @@ export default {
     fontSize: Object.fromEntries(YAZI.map((n) => [String(n), oranli(`${n}px`, 'yazi')])),
     maxWidth: ({ theme }) => ({ ...theme('spacing'), ...hepsi(defaultTheme.maxWidth({ theme: () => ({}), breakpoints: () => ({}) }), 'genislik') }),
     extend: {
-      width: { ...hepsi(genisler, 'genislik'), menu: oranli('260px', 'genislik') },
-      padding: { menu: oranli('260px', 'genislik') },
+      width: { ...hepsi(genisler, 'genislik'), menu: oranli('240px', 'genislik') },
+      padding: { menu: oranli('240px', 'genislik') },
       colors: {
         page: v('page'),
         sidebar: v('sidebar'),

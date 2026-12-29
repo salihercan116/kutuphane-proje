@@ -43,7 +43,7 @@ interface Stat {
 }
 
 function StatCard({ label, value, icon: Icon, tone, to, allowed = true }: Stat) {
-  const cls = `tone-card ${tone} flex items-center gap-2 rounded-md px-2.5 py-2 min-w-0`;
+  const cls = `tone-card ${tone} flex items-center gap-2 rounded-md px-1.5 sm:px-2.5 py-2 min-w-0`;
   const content: ReactNode = (
     <>
       <span className="tone-icon shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md">

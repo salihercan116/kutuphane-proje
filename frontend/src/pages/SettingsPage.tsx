@@ -481,7 +481,7 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <dl
                   id="yedek-durumu"
-                  className="grid grid-cols-[repeat(auto-fit,minmax(calc(13rem*var(--genislik)),1fr))] gap-x-6 gap-y-3 text-14 border border-line rounded p-4 bg-card"
+                  className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(13rem*var(--genislik))),1fr))] gap-x-6 gap-y-3 text-14 border border-line rounded p-4 bg-card"
                 >
                   <BackupInfo label="Otomatik Yedekleme" testId="oto-yedek-durum" strong>
                     {status.running ? 'Yedek alınıyor...' : status.enabled ? 'Açık' : 'Kapalı'}
@@ -521,7 +521,7 @@ export default function SettingsPage() {
                     Son otomatik yedekleme başarısız oldu ({fmtDateTime(status.lastBackupErrorAt)}): {status.lastBackupError}
                   </Notice>
                 )}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(calc(17rem*var(--genislik)),1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(17rem*var(--genislik))),1fr))] gap-4">
                   <div>
                     <label className="label" htmlFor="b-freq">Yedekleme Sıklığı</label>
                     <select id="b-freq" className="input" value={freq} onChange={(e) => setFreq(e.target.value)} aria-describedby="b-freq-aciklama">

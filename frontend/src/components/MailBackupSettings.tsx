@@ -105,7 +105,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
           <label className="label" htmlFor="m-host">E-Posta Sunucusu (SMTP)</label>
           <input id="m-host" className="input" value={form.host} onChange={(e) => set({ host: e.target.value })} placeholder="Ör. smtp.gmail.com" autoComplete="off" spellCheck={false} />
         </div>
-        <div className="grid grid-cols-[1fr_calc(110px*var(--genislik))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(calc(110px*var(--genislik)),1fr))] gap-3">
           <div>
             <label className="label" htmlFor="m-sec">Güvenlik</label>
             <select
