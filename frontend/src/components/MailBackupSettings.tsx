@@ -105,7 +105,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
           <label className="label" htmlFor="m-host">E-Posta Sunucusu (SMTP)</label>
           <input id="m-host" className="input" value={form.host} onChange={(e) => set({ host: e.target.value })} placeholder="Ör. smtp.gmail.com" autoComplete="off" spellCheck={false} />
         </div>
-        <div className="grid grid-cols-[1fr_110px] gap-3">
+        <div className="grid grid-cols-[1fr_calc(110px*var(--genislik))] gap-3">
           <div>
             <label className="label" htmlFor="m-sec">Güvenlik</label>
             <select
@@ -141,7 +141,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
           />
         </div>
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="text-12 text-muted">
         Gmail gibi servislerde hesabın normal şifresi yerine hesap ayarlarından oluşturulan "uygulama şifresi" kullanılır. Şifre bu bilgisayarda şifreli saklanır,
         ekranda gösterilmez ve yedeklere okunabilir biçimde girmez.
       </p>
@@ -152,7 +152,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
           <option value="1">Günlük</option>
           <option value="7">Haftalık</option>
         </select>
-        <p className="text-[12px] text-muted mt-1">Uygulama açıkken, günü geldiğinde kendiliğinden gönderilir.</p>
+        <p className="text-12 text-muted mt-1">Uygulama açıkken, günü geldiğinde kendiliğinden gönderilir.</p>
       </div>
 
       {status.passwordLost && <Notice kind="warning">Kayıtlı e-posta şifresi bu bilgisayarda okunamıyor. Şifreyi yeniden girip kaydedin.</Notice>}
@@ -177,7 +177,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
           Son gönderim başarısız oldu ({fmtDateTime(status.lastErrorAt)}): {status.lastError}
         </Notice>
       )}
-      <p className="text-[13px] text-muted">Son başarılı gönderim: {status.lastSentAt ? fmtDateTime(status.lastSentAt) : 'Henüz gönderilmedi'}</p>
+      <p className="text-13 text-muted">Son başarılı gönderim: {status.lastSentAt ? fmtDateTime(status.lastSentAt) : 'Henüz gönderilmedi'}</p>
     </div>
   );
 }

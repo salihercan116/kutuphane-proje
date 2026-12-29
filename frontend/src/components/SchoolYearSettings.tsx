@@ -14,14 +14,14 @@ function MonthDayPicker({ id, label, value, onChange }: { id: string; label: str
     <fieldset className="min-w-0">
       <legend className="label">{label}</legend>
       <div className="flex gap-2 min-w-0">
-        <select id={`${id}-gun`} className="input !w-[4.75rem] shrink-0" value={d} onChange={(e) => set(m, Number(e.target.value))} aria-label={`${label} günü`}>
+        <select id={`${id}-gun`} className="input !w-[calc(4.75rem*var(--genislik))] shrink-0" value={d} onChange={(e) => set(m, Number(e.target.value))} aria-label={`${label} günü`}>
           {Array.from({ length: DAYS_IN_MONTH[m - 1] }, (_, i) => i + 1).map((x) => (
             <option key={x} value={x}>
               {x}
             </option>
           ))}
         </select>
-        <select id={`${id}-ay`} className="input min-w-0 flex-1 sm:max-w-[10rem]" value={m} onChange={(e) => set(Number(e.target.value), d)} aria-label={`${label} ayı`}>
+        <select id={`${id}-ay`} className="input min-w-0 flex-1 sm:max-w-[calc(10rem*var(--genislik))]" value={m} onChange={(e) => set(Number(e.target.value), d)} aria-label={`${label} ayı`}>
           {MONTHS.map((name, i) => (
             <option key={name} value={i + 1}>
               {name}
@@ -76,7 +76,7 @@ export function SchoolYearSettings({ initialStart, initialEnd }: { initialStart:
         <MonthDayPicker id="sy-start" label="Başlangıç" value={start} onChange={setStart} />
         <MonthDayPicker id="sy-end" label="Bitiş" value={end} onChange={setEnd} />
       </div>
-      <p className="text-[13px] text-muted">
+      <p className="text-13 text-muted">
         Örnek: {spans ? `${y}-${y + 1}` : y} eğitim öğretim yılı {text(start)} {y} – {text(end)} {spans ? y + 1 : y} tarihleri arasını kapsar.
       </p>
       {error && <Notice kind="error">{error}</Notice>}

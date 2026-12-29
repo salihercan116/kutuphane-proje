@@ -8,6 +8,7 @@ import { Notice, PageHeader, SHELF_NONE, SHELF_NONE_LABEL, Spinner } from '../co
 import { periodParams, SchoolYearBody } from '../components/SchoolYearView';
 import { useShelves } from '../components/ShelfInput';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 export default function ReportsPage() {
   const [types, setTypes] = useState<ReportType[] | null>(null);
@@ -59,13 +60,13 @@ export default function ReportsPage() {
       {meb && (
         <section className="border border-ink rounded p-5 mb-8 flex flex-col md:flex-row md:items-center gap-4">
           <div className="flex-1">
-            <h2 className="text-[17px] font-semibold">{meb.title}</h2>
-            <p className="text-muted mt-1 text-[14px]">
+            <h2 className="text-17 font-semibold">{meb.title}</h2>
+            <p className="text-muted mt-1 text-14">
               Milli Eğitim Müdürlüğü tarafından talep edilen kitap listesi. Sütunlar: Sıra No, Kitap Adı, Yazar Adı, Kitap Barkod Kodu.
               <b className="text-ink"> Öğrenci bilgisi içermez.</b>
             </p>
           </div>
-          <button className="btn-primary h-12 px-6 text-[15px]" onClick={() => get('meb')} disabled={!!busy}>
+          <button className="btn-primary min-h-12 px-6 text-15" onClick={() => get('meb')} disabled={!!busy}>
             {busy === 'meb' ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />} Excel Olarak İndir
           </button>
         </section>
@@ -76,7 +77,7 @@ export default function ReportsPage() {
       <PrintSection />
 
       <h2 className="section-title mb-3">Diğer Raporlar (Excel)</h2>
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -92,7 +93,7 @@ export default function ReportsPage() {
                 <td className="text-muted">
                   {t.description}
                   {t.containsStudentData && (
-                    <span className="flex items-center gap-1 text-[12px] text-ink mt-1">
+                    <span className="flex items-center gap-1 text-12 text-ink mt-1">
                       <ShieldAlert size={13} /> Öğrenci kişisel bilgileri içerir. Yalnızca yetkili personel tarafından kullanılmalıdır.
                     </span>
                   )}
@@ -142,7 +143,7 @@ export default function ReportsPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </div>
   );
 }
@@ -210,8 +211,8 @@ function SchoolYearSection() {
   return (
     <section className="border border-line rounded p-5 mb-8">
       <div className="mb-4">
-        <h2 className="text-[17px] font-semibold">Eğitim Öğretim Yılı Raporu</h2>
-        <p className="text-muted mt-1 text-[14px]">
+        <h2 className="text-17 font-semibold">Eğitim Öğretim Yılı Raporu</h2>
+        <p className="text-muted mt-1 text-14">
           Kütüphane Faaliyet Raporu: seçilen dönemin ödünç, iade, kitap ekleme, sayım ve durum istatistikleri geçmiş kayıtlardan hesaplanır.
           <b className="text-ink"> Öğrenci kişisel bilgisi içermez.</b>
           {opts && (
@@ -230,7 +231,7 @@ function SchoolYearSection() {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label className="label" htmlFor="sy-mode">Dönem</label>
-          <select id="sy-mode" className="input w-56" value={mode} onChange={(e) => setMode(e.target.value as 'year' | 'custom')}>
+          <select id="sy-mode" className="input w-56 max-w-full" value={mode} onChange={(e) => setMode(e.target.value as 'year' | 'custom')}>
             <option value="year">Eğitim öğretim yılı</option>
             <option value="custom">Özel tarih aralığı</option>
           </select>
@@ -238,7 +239,7 @@ function SchoolYearSection() {
         {mode === 'year' ? (
           <div>
             <label className="label" htmlFor="sy-year">Eğitim Öğretim Yılı</label>
-            <select id="sy-year" className="input w-56" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
+            <select id="sy-year" className="input w-80 max-w-full" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
               {opts?.years.map((y) => (
                 <option key={y.startYear} value={y.startYear}>
                   {y.label} ({fmtDate(y.from)} – {fmtDate(y.to)})
@@ -273,10 +274,10 @@ function SchoolYearSection() {
         <div className="mt-6 pt-5 border-t border-line space-y-5">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
-              <h3 className="text-[16px] font-semibold" data-testid="sy-baslik">
+              <h3 className="text-16 font-semibold" data-testid="sy-baslik">
                 {report.period.custom ? report.period.title : `${report.period.label} Eğitim Öğretim Yılı`}
               </h3>
-              <p className="text-[13px] text-muted">
+              <p className="text-13 text-muted">
                 {report.period.fromText} – {report.period.toText} · Rapor tarihi: {report.generatedAt}
               </p>
             </div>
@@ -340,11 +341,11 @@ function PrintSection() {
       <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
         <div>
           <h2 className="section-title">Yazdırılabilir Envanter</h2>
-          <p className="text-muted text-[13px] mt-0.5">
+          <p className="text-muted text-13 mt-0.5">
             A4 kâğıda uygun liste: Sıra No, Kitap Adı, Yazar Adı, Barkod Kodu, Raf Numarası, Kitap Durumu. Öğrenci bilgisi içermez.
           </p>
         </div>
-        <label className="text-[13px] flex items-center gap-2">
+        <label className="text-13 flex items-center gap-2">
           Sayfa yönü
           <select className="input h-9 w-36" value={orientation} onChange={(e) => setOrientation(e.target.value as 'portrait' | 'landscape')}>
             <option value="portrait">Dikey (A4)</option>
@@ -355,7 +356,7 @@ function PrintSection() {
       {!kinds ? (
         <Spinner />
       ) : (
-        <div className="table-wrap">
+        <TableWrap>
           <table className="table">
             <thead>
               <tr>
@@ -404,7 +405,7 @@ function PrintSection() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
     </section>
   );

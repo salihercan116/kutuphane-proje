@@ -9,6 +9,7 @@ import { ShelfDeleteDialog, ShelfFormModal } from '../components/ShelfDialogs';
 import { normalizeSearchText } from '../services/text';
 import { useAuth } from '../components/AuthProvider';
 import { can } from '../utils/permissions';
+import { TableWrap } from '../components/TableWrap';
 
 /** Son seçilen görünüm (kart / liste) bu bilgisayarda hatırlanır */
 const VIEW_KEY = 'kys_raf_gorunum';
@@ -30,7 +31,7 @@ export function ShelfBar({ counts }: { counts: ShelfCounts }) {
   const pct = counts.total ? Math.round((counts.available / counts.total) * 100) : 0;
   return (
     <div>
-      <div className="flex justify-between text-[12px] text-muted mb-1">
+      <div className="flex justify-between text-12 text-muted mb-1">
         <span>Rafta bulunan</span>
         <span className="tabular-nums">
           {fmtNumber(counts.available)} / {fmtNumber(counts.total)}
@@ -59,11 +60,11 @@ export function ShelfStats({ counts, compact }: { counts: ShelfCounts; compact?:
     ['Kayıp', counts.lost, 'text-danger'],
   ];
   return (
-    <dl className={`grid grid-cols-5 gap-1 text-center ${compact ? '' : 'border border-line rounded py-2'}`}>
+    <dl className={`grid grid-cols-[repeat(auto-fit,minmax(calc(78px*var(--genislik)),1fr))] gap-1 text-center ${compact ? '' : 'border border-line rounded py-2'}`}>
       {cells.map(([k, v, cls]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-[11px] text-muted truncate">{k}</dt>
-          <dd className={`text-[15px] font-semibold tabular-nums ${v ? cls : ''}`}>{fmtNumber(v)}</dd>
+          <dt className="text-11 text-muted">{k}</dt>
+          <dd className={`text-15 font-semibold tabular-nums ${v ? cls : ''}`}>{fmtNumber(v)}</dd>
         </div>
       ))}
     </dl>
@@ -139,12 +140,12 @@ export default function ShelvesPage() {
 
       {data && (
         <>
-          <div className="mb-5 grid grid-cols-1 md:grid-cols-[minmax(220px,420px)_220px_1fr] gap-3 items-end">
+          <div className="filters">
             <div>
               <label className="label" htmlFor="raf-ara">Rafları Ara</label>
               <div className="relative">
                 <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                <input id="raf-ara" className="input pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Raf numarası veya açıklama" autoComplete="off" />
+                <input id="raf-ara" className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Raf numarası veya açıklama" autoComplete="off" />
               </div>
             </div>
             <div>
@@ -157,20 +158,20 @@ export default function ShelvesPage() {
                 <option value="loaned_desc">Ödünçteki kitap (çoktan aza)</option>
               </select>
             </div>
-            <div className="flex flex-wrap items-center gap-3 md:justify-end">
-              <span className="text-[13px] text-muted">
+            <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+              <span className="text-13 text-muted">
                 {fmtNumber(data.items.length)} raf · {fmtNumber(totalBooks)} kitap
               </span>
               <div className="inline-flex border border-line rounded overflow-hidden" role="group" aria-label="Görünüm">
                 <button
-                  className={`h-9 px-3 inline-flex items-center gap-1.5 text-[13px] ${view === 'card' ? 'bg-primary text-on-primary' : 'bg-card text-ink hover:bg-subtle'}`}
+                  className={`h-9 px-3 inline-flex items-center gap-1.5 text-13 ${view === 'card' ? 'bg-primary text-on-primary' : 'bg-card text-ink hover:bg-subtle'}`}
                   onClick={() => changeView('card')}
                   aria-pressed={view === 'card'}
                 >
                   <LayoutGrid size={15} /> Kart
                 </button>
                 <button
-                  className={`h-9 px-3 inline-flex items-center gap-1.5 text-[13px] border-l border-line ${view === 'list' ? 'bg-primary text-on-primary' : 'bg-card text-ink hover:bg-subtle'}`}
+                  className={`h-9 px-3 inline-flex items-center gap-1.5 text-13 border-l border-line ${view === 'list' ? 'bg-primary text-on-primary' : 'bg-card text-ink hover:bg-subtle'}`}
                   onClick={() => changeView('list')}
                   aria-pressed={view === 'list'}
                 >
@@ -186,9 +187,9 @@ export default function ShelvesPage() {
                 <article key={s.id} className="border border-line rounded bg-card p-4 flex flex-col gap-3 min-w-0" aria-label={`Raf ${s.number}`}>
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0">
-                      <div className="text-[11px] uppercase tracking-wide text-muted">Raf No</div>
-                      <div className="text-[20px] font-semibold font-mono break-all leading-tight">{s.number}</div>
-                      {s.description && <div className="text-[13px] text-muted mt-0.5 break-words">{s.description}</div>}
+                      <div className="text-11 uppercase tracking-wide text-muted">Raf No</div>
+                      <div className="text-20 font-semibold font-mono break-all leading-tight">{s.number}</div>
+                      {s.description && <div className="text-13 text-muted mt-0.5 break-words">{s.description}</div>}
                     </div>
                   </div>
                   <ShelfStats counts={s} />
@@ -217,11 +218,11 @@ export default function ShelvesPage() {
               ))}
               <NoShelfCard counts={data.none} />
               {items.length === 0 && (
-                <p className="text-muted text-[14px] sm:col-span-2 py-6">{data.items.length ? 'Aramaya uyan raf bulunamadı.' : 'Henüz raf oluşturulmadı.'}</p>
+                <p className="text-muted text-14 sm:col-span-2 py-6">{data.items.length ? 'Aramaya uyan raf bulunamadı.' : 'Henüz raf oluşturulmadı.'}</p>
               )}
             </div>
           ) : (
-            <div className="table-wrap">
+            <TableWrap>
               <table className="table">
                 <thead>
                   <tr>
@@ -232,7 +233,7 @@ export default function ShelvesPage() {
                     <th className="text-right">Ödünç</th>
                     <th className="text-right">Hasarlı</th>
                     <th className="text-right">Kayıp</th>
-                    <th className="min-w-[160px]">Rafta Bulunan</th>
+                    <th className="min-w-[calc(160px*var(--genislik))]">Rafta Bulunan</th>
                     <th className="text-right">İşlemler</th>
                   </tr>
                 </thead>
@@ -290,7 +291,7 @@ export default function ShelvesPage() {
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           )}
         </>
       )}
@@ -323,9 +324,9 @@ function NoShelfCard({ counts }: { counts: ShelfCounts }) {
   return (
     <article className="border border-dashed border-line rounded bg-card p-4 flex flex-col gap-3 min-w-0" aria-label={SHELF_NONE_LABEL}>
       <div>
-        <div className="text-[11px] uppercase tracking-wide text-muted">Özel liste</div>
-        <div className="text-[18px] font-semibold italic">{SHELF_NONE_LABEL}</div>
-        <div className="text-[13px] text-muted mt-0.5">Raf numarası girilmemiş kitaplar</div>
+        <div className="text-11 uppercase tracking-wide text-muted">Özel liste</div>
+        <div className="text-18 font-semibold italic">{SHELF_NONE_LABEL}</div>
+        <div className="text-13 text-muted mt-0.5">Raf numarası girilmemiş kitaplar</div>
       </div>
       <ShelfStats counts={counts} />
       <ShelfBar counts={counts} />

@@ -39,11 +39,11 @@ export default function LoginPage() {
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
-      <div className="w-full max-w-[440px] bg-card border border-line rounded shadow-soft">
+      <div className="w-full max-w-[calc(440px*var(--genislik))] bg-card border border-line rounded shadow-soft">
         <div className="px-8 pt-8 pb-6 text-center border-b border-line">
           <AppLogo src={info?.schoolLogo} className="mx-auto h-24 w-24 mb-4" alt="Uygulama logosu" />
-          <div className="text-[17px] font-semibold">{info?.schoolName || 'Okul Adı'}</div>
-          <div className="text-[14px] text-muted mt-1">Kütüphane Yönetim Sistemi</div>
+          <div className="text-17 font-semibold">{info?.schoolName || 'Okul Adı'}</div>
+          <div className="text-14 text-muted mt-1">Kütüphane Yönetim Sistemi</div>
         </div>
 
         <form onSubmit={submit} className="px-8 py-7 space-y-4" noValidate>
@@ -76,7 +76,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            {needsSetup && <p className="text-[12px] text-muted mt-1">En az 8 karakter, en az bir harf ve bir rakam.</p>}
+            {needsSetup && <p className="text-12 text-muted mt-1">En az 8 karakter, en az bir harf ve bir rakam.</p>}
           </div>
           {needsSetup && (
             <div>
@@ -85,12 +85,12 @@ export default function LoginPage() {
             </div>
           )}
           {error && <Notice kind="error">{error}</Notice>}
-          <button type="submit" className="btn-primary w-full h-11" disabled={busy}>
+          <button type="submit" className="btn-primary w-full min-h-11" disabled={busy}>
             {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
             {needsSetup ? 'Yönetici Hesabını Oluştur' : 'Giriş Yap'}
           </button>
         </form>
-        <div className="px-8 py-3 border-t border-line text-center text-[12px] text-muted">
+        <div className="px-8 py-3 border-t border-line text-center text-12 text-muted">
           Bu sistem yalnızca yetkili okul personeli tarafından kullanılabilir.
         </div>
       </div>

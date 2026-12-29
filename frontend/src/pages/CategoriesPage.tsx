@@ -10,6 +10,7 @@ import { CATEGORY_NONE, CATEGORY_NONE_LABEL } from '../components/CategorySelect
 import { ConfirmDialog, Modal } from '../components/Modal';
 import { EmptyRow, Field, Notice, PageHeader, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 /** KATEGORİ YÖNETİMİ — kategoriler ve her kategorinin türleri (Edebiyat → Roman, Hikâye, Şiir) */
 export default function CategoriesPage() {
@@ -74,15 +75,15 @@ export default function CategoriesPage() {
               </label>
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input id="kategori-ara" className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+                <input id="kategori-ara" className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
               </div>
             </div>
-            <Link className="text-[14px] underline" to={`/kitaplar${qs({ kategori: CATEGORY_NONE })}`}>
+            <Link className="text-14 underline" to={`/kitaplar${qs({ kategori: CATEGORY_NONE })}`}>
               {CATEGORY_NONE_LABEL}: {fmtNumber(data.none)} kitap
             </Link>
           </div>
 
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -103,7 +104,7 @@ export default function CategoriesPage() {
                       {c.types.length ? (
                         <div className="flex flex-wrap gap-1.5">
                           {c.types.map((t) => (
-                            <span key={t.id} className="border border-line rounded px-2 py-0.5 text-[13px] bg-subtle">
+                            <span key={t.id} className="border border-line rounded px-2 py-0.5 text-13 bg-subtle">
                               {t.name} <span className="text-muted tabular-nums">({fmtNumber(t.bookCount)})</span>
                             </span>
                           ))}
@@ -135,7 +136,7 @@ export default function CategoriesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </>
       )}
 

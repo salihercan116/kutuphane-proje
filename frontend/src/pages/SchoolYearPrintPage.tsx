@@ -59,7 +59,7 @@ export default function SchoolYearPrintPage() {
   return (
     <div className="print-root min-h-full">
       <div className="no-print sticky top-0 z-10 bg-page border-b border-line px-4 py-3 flex flex-wrap items-center gap-3">
-        <div className="font-semibold text-[15px] mr-auto">Faaliyet Raporu – Yazdırma Önizlemesi</div>
+        <div className="font-semibold text-15 mr-auto">Faaliyet Raporu – Yazdırma Önizlemesi</div>
         <button className="btn-primary" onClick={() => window.print()} disabled={!data}>
           <Printer size={16} /> Yazdır
         </button>

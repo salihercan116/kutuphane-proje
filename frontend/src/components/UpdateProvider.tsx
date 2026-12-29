@@ -173,25 +173,25 @@ function UpdateModal({ status, onStatus, onClose }: { status: UpdateStatus; onSt
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-3">
           <div className="border border-line rounded px-4 py-3">
-            <dt className="text-[12.5px] text-muted">Mevcut sürüm</dt>
-            <dd className="text-[18px] font-semibold tabular-nums">v{status.current}</dd>
+            <dt className="text-12.5 text-muted">Mevcut sürüm</dt>
+            <dd className="text-18 font-semibold tabular-nums">v{status.current}</dd>
           </div>
           <div className={`border rounded px-4 py-3 ${status.available ? 'border-success/40 bg-success-soft' : 'border-line'}`}>
-            <dt className="text-[12.5px] text-muted">{status.available ? 'Yeni sürüm' : 'Son yayımlanan sürüm'}</dt>
-            <dd className="text-[18px] font-semibold tabular-nums">v{release.version}</dd>
-            {release.publishedAt && <dd className="text-[12.5px] text-muted">{fmtDate(release.publishedAt)}</dd>}
+            <dt className="text-12.5 text-muted">{status.available ? 'Yeni sürüm' : 'Son yayımlanan sürüm'}</dt>
+            <dd className="text-18 font-semibold tabular-nums">v{release.version}</dd>
+            {release.publishedAt && <dd className="text-12.5 text-muted">{fmtDate(release.publishedAt)}</dd>}
           </div>
         </dl>
         <div>
           <h3 className="section-title mb-2">Yenilikler</h3>
-          <div className="border border-line rounded bg-subtle px-4 py-3 text-[14px] whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
+          <div className="border border-line rounded bg-subtle px-4 py-3 text-14 whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
             {plainNotes(release.notes) || 'Bu sürüm için açıklama yazılmamış.'}
           </div>
         </div>
 
         {busy ? (
           <div role="status" aria-live="polite" className="space-y-2">
-            <div className="flex items-start gap-2 text-[14px]">
+            <div className="flex items-start gap-2 text-14">
               <Loader2 size={17} className="animate-spin shrink-0 mt-0.5" /> {progressText}
             </div>
             {job.phase === 'downloading' && !restarting && (
@@ -202,7 +202,7 @@ function UpdateModal({ status, onStatus, onClose }: { status: UpdateStatus; onSt
           </div>
         ) : (
           canInstall && (
-            <p className="text-[13px] text-muted">
+            <p className="text-13 text-muted">
               İndirme boyutu {fmtSize(release.package!.size)}. Güncellemeden önce veritabanının yedeği alınır; kayıtlarınız, ayarlarınız ve yedekleriniz korunur. Uygulama
               kurulum sırasında kısa süre kapanır.
             </p>

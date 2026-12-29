@@ -6,6 +6,7 @@ import type { ActivityRow, Paged } from '../types';
 import { Modal } from '../components/Modal';
 import { EmptyRow, Notice, PageHeader, Pagination, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 type Filters = { actions: { value: string; label: string }[]; users: string[] };
 
@@ -103,12 +104,12 @@ export default function ActivityPage() {
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_220px_170px_160px_160px] gap-3 mb-3">
+      <div className="filters">
         <div>
           <label className="label" htmlFor="aq">Ara (kitap adı veya barkod)</label>
           <div className="relative">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input id="aq" className="input pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı veya barkod" autoComplete="off" />
+            <input id="aq" className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı veya barkod" autoComplete="off" />
           </div>
         </div>
         <div>
@@ -146,7 +147,7 @@ export default function ActivityPage() {
         <button className="btn-secondary" onClick={clear} disabled={!anyFilter}>
           <FilterX size={16} /> Filtreleri Temizle
         </button>
-        <span className="text-[14px]">
+        <span className="text-14">
           Bulunan: <b>{data ? fmtNumber(data.total) : '—'}</b> kayıt
         </span>
       </div>
@@ -157,7 +158,7 @@ export default function ActivityPage() {
       )}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -183,7 +184,7 @@ export default function ActivityPage() {
               <tr key={r.id}>
                 <td className="tabular-nums text-muted">{r.rowNo}</td>
                 <td className="whitespace-nowrap font-medium">{r.actionLabel}</td>
-                <td className="min-w-[260px]">{r.description}</td>
+                <td className="min-w-[calc(260px*var(--genislik))]">{r.description}</td>
                 <td className="whitespace-nowrap">{r.username || <span className="text-muted">Sistem</span>}</td>
                 <td className="whitespace-nowrap tabular-nums">{fmtDate(r.createdAt)}</td>
                 <td className="whitespace-nowrap tabular-nums">{fmtTime(r.createdAt)}</td>
@@ -201,13 +202,13 @@ export default function ActivityPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data && <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />}
 
       <Modal open={!!detail} title="İşlem Ayrıntıları" onClose={() => setDetail(null)} width="lg" footer={<button className="btn-secondary" onClick={() => setDetail(null)}>Kapat</button>}>
         {detail && (
-          <div className="space-y-4 text-[14px]">
-            <dl className="grid grid-cols-[140px_1fr] gap-y-1.5">
+          <div className="space-y-4 text-14">
+            <dl className="grid grid-cols-[calc(140px*var(--genislik))_1fr] gap-y-1.5">
               <dt className="text-muted">İşlem Türü</dt>
               <dd className="font-medium">{detail.actionLabel}</dd>
               <dt className="text-muted">Açıklama</dt>
@@ -226,7 +227,7 @@ export default function ActivityPage() {
               )}
             </dl>
             {detail.details.length > 0 && (
-              <div className="table-wrap">
+              <TableWrap>
                 <table className="table">
                   <thead>
                     <tr>
@@ -245,7 +246,7 @@ export default function ActivityPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             )}
           </div>
         )}

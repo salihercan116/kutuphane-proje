@@ -90,7 +90,7 @@
   }
   body {
     @apply bg-page text-ink font-sans antialiased;
-    font-size: 14px;
+    font-size: calc(14px * var(--yazi));
   }
   h1,
   h2,
@@ -139,7 +139,7 @@
 
 @layer components {
   .input {
-    @apply block w-full h-10 rounded border border-line bg-field px-3 text-[14px] text-ink placeholder:text-muted/70
+    @apply block w-full h-10 rounded border border-line bg-field px-3 text-14 text-ink placeholder:text-muted/70
       focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-subtle disabled:text-muted;
   }
   /* Edge/Windows'un kendi şifre gösterme düğmesi gizlenir; yerine PasswordInput'taki göz simgesi kullanılır */
@@ -148,14 +148,18 @@
     display: none;
   }
   .input-lg {
-    @apply h-12 text-[16px] tracking-wide;
+    @apply h-12 text-16 tracking-wide;
+  }
+  /* Solunda simge olan alan: simge genişliği kadar boşluk bırakılır */
+  .input-icon {
+    padding-left: calc(0.75rem * var(--bosluk) + 20px * var(--yazi) + 8px);
   }
   .label {
-    @apply block text-[13px] font-semibold text-ink mb-1.5;
+    @apply block text-13 font-semibold text-ink mb-1.5;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded text-[14px] font-medium border
-      whitespace-nowrap select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ink
+    @apply inline-flex items-center justify-center gap-2 min-h-10 max-w-full px-4 py-1 rounded text-14 leading-tight font-medium border
+      select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ink
       focus-visible:ring-offset-page disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
@@ -171,14 +175,16 @@
     @apply btn bg-danger border-danger text-on-danger hover:bg-danger-strong hover:border-danger-strong;
   }
   .btn-sm {
-    @apply h-8 px-2.5 text-[13px] gap-1.5;
+    @apply min-h-8 px-2.5 text-13 gap-1.5 whitespace-nowrap;
   }
   .file-input {
-    @apply block max-w-full text-[13px] text-ink file:mr-3 file:h-10 file:px-4 file:rounded file:border file:border-line
-      file:bg-card file:text-ink file:text-[14px] file:font-medium file:cursor-pointer hover:file:bg-subtle;
+    @apply block max-w-full text-13 text-ink file:mr-3 file:h-10 file:px-4 file:rounded file:border file:border-line
+      file:bg-card file:text-ink file:text-14 file:font-medium file:cursor-pointer hover:file:bg-subtle;
   }
   .checkbox {
-    @apply w-4 h-4 accent-primary;
+    @apply accent-primary shrink-0;
+    width: calc(15px * var(--yazi));
+    height: calc(15px * var(--yazi));
   }
   /* Uygulama logosu: açık temada orijinal görünüm, koyu temada beyaz yuvarlak zemin */
   .app-logo {
@@ -199,10 +205,10 @@
     @apply w-full overflow-x-auto border border-line rounded bg-card;
   }
   .table {
-    @apply w-full border-collapse text-[13.5px] text-ink;
+    @apply w-full border-collapse text-13.5 text-ink;
   }
   .table thead th {
-    @apply bg-thead text-left font-semibold text-ink px-3 py-2.5 border-b border-line whitespace-nowrap;
+    @apply bg-thead text-left leading-tight font-semibold text-ink px-3 py-2.5 border-b border-line;
   }
   .table tbody td {
     @apply px-3 py-2.5 border-b border-line align-middle;
@@ -213,14 +219,81 @@
   .table tbody tr:hover {
     @apply bg-rowhover;
   }
+  /* Kart görünümü: ekrana sığmayan tabloda her satır, "Başlık değer" çiftlerinden oluşan bir kutu olur (TableWrap.tsx) */
+  .table-wrap[data-kart] .table,
+  .table-wrap[data-kart] tbody {
+    display: block;
+  }
+  .table-wrap[data-kart] thead,
+  .table-wrap[data-kart] tr {
+    @apply flex flex-wrap items-center gap-x-6 gap-y-1.5;
+  }
+  .table-wrap[data-kart] tr {
+    @apply w-full px-3 py-3 border-b border-line;
+  }
+  .table-wrap[data-kart] tbody tr:last-child {
+    @apply border-b-0;
+  }
+  /* Başlık satırından yalnızca denetim içeren hücre (ör. tümünü seç) kalır */
+  .table-wrap[data-kart] thead:not(:has(input, button)),
+  .table-wrap[data-kart] thead th:not(:has(input, button)) {
+    display: none;
+  }
+  .table-wrap[data-kart] thead,
+  .table-wrap[data-kart] thead th {
+    @apply bg-thead border-0 p-0 w-auto;
+  }
+  .table-wrap[data-kart] tbody td {
+    @apply block w-auto min-w-0 max-w-full border-0 p-0 text-left whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap[data-kart] tbody td[data-baslik]::before {
+    content: attr(data-baslik) ':';
+    @apply text-muted font-sans font-normal not-italic mr-2;
+  }
+  .table-wrap[data-kart] tbody td > div {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  /* Kartta yer vardır: dar tabloda yalnız simge gösteren düğmelerin yazısı da görünür */
+  .table-wrap[data-kart] tbody .btn-sm > span.hidden {
+    display: inline;
+  }
+  .table-wrap[data-kart] tbody td > span[class*='inline-flex'],
+  .table-wrap[data-kart] tbody td > div {
+    vertical-align: middle;
+  }
+  .table-wrap[data-kart] thead th:has(input[type='checkbox'])::after {
+    content: 'Tümünü seç';
+    @apply ml-2 font-normal;
+  }
+  .table-wrap[data-kart] thead th input {
+    vertical-align: middle;
+  }
+  .table-wrap[data-kart] tbody td[colspan] {
+    @apply w-full;
+  }
   .row-error {
     @apply bg-danger-soft/60;
   }
+  /* Filtre alanları: sığdığı kadar sütun, kalanı alt satıra geçer */
+  .filters {
+    display: grid;
+    @apply gap-3 mb-3 items-end;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(185px * var(--genislik))), 1fr));
+  }
+  @screen sm {
+    /* Arama kutusu en çok kullanılan alandır: iki sütun genişliğinde */
+    .filters > :first-child:has(input) {
+      grid-column: span 2;
+    }
+  }
   .section-title {
-    @apply text-[15px] font-semibold text-ink;
+    @apply text-15 font-semibold text-ink;
   }
   .page-title {
-    @apply text-[22px] font-semibold text-ink tracking-tight;
+    @apply text-22 leading-tight font-semibold text-ink tracking-tight;
   }
 }
 

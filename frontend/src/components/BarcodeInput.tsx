@@ -125,7 +125,7 @@ export const BarcodeInput = forwardRef<BarcodeInputHandle, Props>(function Barco
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        className={`input ${large ? 'input-lg pl-11' : 'pl-10'} font-mono`}
+        className={`input input-icon ${large ? 'input-lg' : ''} font-mono`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKey}

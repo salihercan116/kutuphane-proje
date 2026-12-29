@@ -26,7 +26,7 @@ export function UpdateSettings() {
   if (!status) return <Spinner />;
   return (
     <div className="space-y-4">
-      <p className="text-[14px]">
+      <p className="text-14">
         Kurulu sürüm: <b className="tabular-nums">v{status.current}</b>
         {status.checkedAt && <span className="text-muted"> · Son denetim: {fmtDateTime(status.checkedAt)}</span>}
       </p>

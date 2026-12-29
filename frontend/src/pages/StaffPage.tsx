@@ -8,6 +8,7 @@ import { ConfirmDialog, Modal } from '../components/Modal';
 import { PasswordInput } from '../components/PasswordInput';
 import { EmptyRow, Notice, PageHeader, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 type Staff = User & { createdAt: string };
 
@@ -74,7 +75,7 @@ export default function StaffPage() {
       {!items && !error && <Spinner />}
 
       {items && (
-        <div className="table-wrap">
+        <TableWrap>
           <table className="table">
             <thead>
               <tr>
@@ -95,7 +96,7 @@ export default function StaffPage() {
                       {granted.length ? (
                         <span className="flex flex-wrap gap-1">
                           {granted.map((p) => (
-                            <span key={p.key} className="inline-flex rounded-full border border-line bg-subtle px-2 py-0.5 text-[12.5px] whitespace-nowrap">
+                            <span key={p.key} className="inline-flex rounded-full border border-line bg-subtle px-2 py-0.5 text-12.5 whitespace-nowrap">
                               {p.label}
                             </span>
                           ))}
@@ -120,10 +121,10 @@ export default function StaffPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
 
-      <p className="text-[13px] text-muted mt-4">
+      <p className="text-13 text-muted mt-4">
         Yetki değişiklikleri hemen geçerli olur. Personelin menüsü, sayfayı yenilediğinde veya yeniden giriş yaptığında güncellenir.
       </p>
 
@@ -222,7 +223,7 @@ function StaffFormModal({ staff, onClose, onSaved }: { staff: Staff | null; onCl
             {staff ? 'Yeni Şifre' : 'Şifre'} {staff && <span className="text-muted font-normal">(değişmeyecekse boş bırakın)</span>}
           </label>
           <PasswordInput id="st-pass" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-          <p className="text-[12px] text-muted mt-1">
+          <p className="text-12 text-muted mt-1">
             En az 8 karakter olmalı, harf ve rakam içermelidir.{staff && ' Yeni şifre kaydedilince bu kişinin açık oturumları kapanır.'}
           </p>
         </div>
@@ -237,15 +238,15 @@ function StaffFormModal({ staff, onClose, onSaved }: { staff: Staff | null; onCl
                   checked={permissions[p.key]}
                   onChange={(e) => setPermissions((m) => ({ ...m, [p.key]: e.target.checked }))}
                 />
-                <span className="text-[14px]">
+                <span className="text-14">
                   <span className="font-medium">{p.label}</span>
-                  <span className="block text-[13px] text-muted">{p.hint}</span>
+                  <span className="block text-13 text-muted">{p.hint}</span>
                 </span>
               </label>
             ))}
           </fieldset>
         ))}
-        <p className="text-[12px] text-muted">
+        <p className="text-12 text-muted">
           Hiçbir yetki verilmezse personel yalnızca kitapları ve rafları görüntüler; öğrenci bilgilerini göremez. Kitap silme yetkisi personele verilemez, bu işlemi yalnızca yönetici yapar.
         </p>
         <button type="submit" className="hidden" />

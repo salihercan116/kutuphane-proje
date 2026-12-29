@@ -14,6 +14,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { can, isAdmin } from '../utils/permissions';
 import { ShelfBar, ShelfStats } from './ShelvesPage';
+import { TableWrap } from '../components/TableWrap';
 
 export default function ShelfDetailPage() {
   const { id = '' } = useParams();
@@ -146,7 +147,7 @@ export default function ShelfDetailPage() {
         }
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,560px)_minmax(220px,1fr)] gap-4 mb-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,calc(560px*var(--genislik)))_minmax(calc(220px*var(--genislik)),1fr)] gap-4 mb-5">
         <ShelfStats counts={data.counts} />
         <div className="border border-line rounded p-3 flex flex-col justify-center">
           <ShelfBar counts={data.counts} />
@@ -196,15 +197,15 @@ export default function ShelfDetailPage() {
           <label className="label" htmlFor="raf-kitap-ara">Raftaki kitaplarda ara</label>
           <div className="relative">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input id="raf-kitap-ara" className="input pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı, yazar veya barkod" autoComplete="off" />
+            <input id="raf-kitap-ara" className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı, yazar veya barkod" autoComplete="off" />
           </div>
         </div>
-        <span className="text-[13px] text-muted pb-2.5">
+        <span className="text-13 text-muted pb-2.5">
           {fmtNumber(books.length)} kitap{selected.size ? ` · ${fmtNumber(selected.size)} seçili` : ''}
         </span>
       </div>
 
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -258,9 +259,9 @@ export default function ShelfDetailPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data.archivedCount > 0 && (
-        <p className="text-[12px] text-muted mt-2">Geri Dönüşüm Kutusunda bu rafa kayıtlı {fmtNumber(data.archivedCount)} kitap daha bulunuyor (listede gösterilmez).</p>
+        <p className="text-12 text-muted mt-2">Geri Dönüşüm Kutusunda bu rafa kayıtlı {fmtNumber(data.archivedCount)} kitap daha bulunuyor (listede gösterilmez).</p>
       )}
 
       {moveOpen && (
@@ -298,7 +299,7 @@ export default function ShelfDetailPage() {
 
 function BackLink() {
   return (
-    <Link to="/raf-yonetimi" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink mb-3">
+    <Link to="/raf-yonetimi" className="inline-flex items-center gap-1.5 text-13 text-muted hover:text-ink mb-3">
       <ArrowLeft size={15} /> Raf Yönetimi
     </Link>
   );
@@ -355,7 +356,7 @@ function MoveBooksModal({ books, from, onClose, onMoved }: { books: Book[]; from
         <div className="max-w-xs">
           <label className="label" htmlFor="tasi-raf">Yeni Raf</label>
           <ShelfInput id="tasi-raf" value={target} onChange={setTarget} shelves={shelves.filter((s) => s.shelf !== from)} autoFocus placeholder="Raf seçin veya yazın" />
-          {isNew && <p className="text-[12px] text-muted mt-1">"{t}" henüz kayıtlı değil; taşıma sırasında yeni raf olarak oluşturulur.</p>}
+          {isNew && <p className="text-12 text-muted mt-1">"{t}" henüz kayıtlı değil; taşıma sırasında yeni raf olarak oluşturulur.</p>}
         </div>
         <InfoGrid
           rows={[
@@ -364,7 +365,7 @@ function MoveBooksModal({ books, from, onClose, onMoved }: { books: Book[]; from
             ['Taşınacak Kitap Sayısı', `${books.length} kitap`],
           ]}
         />
-        <ul className="border border-line rounded divide-y divide-line max-h-48 overflow-y-auto text-[13px]">
+        <ul className="border border-line rounded divide-y divide-line max-h-48 overflow-y-auto text-13">
           {books.map((b) => (
             <li key={b.id} className="px-3 py-1.5 flex flex-wrap gap-x-2">
               <span className="font-medium break-words min-w-0">{b.name}</span>

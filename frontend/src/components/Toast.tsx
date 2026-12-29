@@ -51,13 +51,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={apiValue}>
       {children}
-      <div className="fixed z-[100] top-4 right-4 left-4 sm:left-auto sm:w-[400px] flex flex-col gap-2" aria-live="polite">
+      <div className="fixed z-[100] top-4 right-4 w-[min(calc(100vw-2rem),calc(400px*var(--genislik)))] flex flex-col gap-2" aria-live="polite">
         {items.map((t) => {
           const { cls, Icon } = styles[t.kind];
           return (
             <div key={t.id} role="status" className={`flex items-start gap-3 bg-card border rounded px-4 py-3 shadow-pop ${cls}`}>
               <Icon size={18} className="mt-0.5 shrink-0" />
-              <div className="flex-1 text-[14px] text-ink leading-snug">{t.message}</div>
+              <div className="flex-1 text-14 text-ink leading-snug">{t.message}</div>
               <button onClick={() => remove(t.id)} className="text-muted hover:text-ink" aria-label="Kapat">
                 <X size={16} />
               </button>

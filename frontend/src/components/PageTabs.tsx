@@ -22,7 +22,7 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
           key={to}
           to={to}
           aria-current={active ? 'page' : undefined}
-          className={`inline-flex items-center gap-2 h-10 px-4 rounded text-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`inline-flex items-center gap-2 h-10 px-4 rounded text-14 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
             active ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
           }`}
         >

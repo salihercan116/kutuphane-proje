@@ -5,6 +5,7 @@ import { fmtNumber } from '../services/format';
 import type { ImportRow } from '../types';
 import { useToast } from './Toast';
 import { Notice, ShelfText } from './ui';
+import { TableWrap } from './TableWrap';
 
 interface Preview {
   summary: { total: number; valid: number; invalid: number };
@@ -80,14 +81,14 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
   return (
     <section className="border border-line rounded mb-6">
       <button className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-subtle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="flex items-center gap-2 font-semibold text-[14px]">
+        <span className="flex items-center gap-2 font-semibold text-14">
           <FileUp size={18} /> Excel ile Toplu Kitap Ekleme
         </span>
         {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
       </button>
       {open && (
         <div className="px-4 pb-4 pt-1 border-t border-line space-y-4">
-          <ol className="text-[13px] text-muted list-decimal pl-5 space-y-0.5 pt-3">
+          <ol className="text-13 text-muted list-decimal pl-5 space-y-0.5 pt-3">
             <li>
               Örnek Excel şablonunu indirin ve kitapları "Kitap Adı", "Yazar Adı", "Kitap Barkod Kodu" ve isteğe bağlı "Raf Numarası" sütunlarına girin.
               Raf Numarası sütunu olmayan eski şablonlar da kabul edilir.
@@ -125,7 +126,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
 
           {preview && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px]">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-14">
                 <span>
                   Toplam satır: <b>{fmtNumber(preview.summary.total)}</b>
                 </span>
@@ -144,7 +145,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                   Geçerli Kitapları Ekle ({fmtNumber(preview.summary.valid)})
                 </button>
               </div>
-              <div className="table-wrap max-h-[420px] overflow-y-auto">
+              <TableWrap className="max-h-[60vh] overflow-y-auto">
                 <table className="table">
                   <thead className="sticky top-0">
                     <tr>
@@ -178,8 +179,8 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                     ))}
                   </tbody>
                 </table>
-              </div>
-              {rows.length > 1000 && <p className="text-[12px] text-muted">İlk 1000 satır gösteriliyor.</p>}
+              </TableWrap>
+              {rows.length > 1000 && <p className="text-12 text-muted">İlk 1000 satır gösteriliyor.</p>}
             </div>
           )}
 
@@ -190,7 +191,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                 Eklenen kitap: <b>{fmtNumber(result.inserted)}</b> · Atlanan satır: <b>{fmtNumber(result.skippedCount)}</b>
               </div>
               {result.skipped.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 text-[13px]">
+                <ul className="mt-2 list-disc pl-5 text-13">
                   {result.skipped.slice(0, 20).map((s, i) => (
                     <li key={i}>
                       {s.name || '—'} ({s.barcode || 'barkod yok'}): {s.errors.join(', ')}

@@ -25,7 +25,7 @@ const STATE: Record<RowState, { label: string; dot: string; text: string }> = {
 export function HealthIndicator({ state, large }: { state: RowState; large?: boolean }) {
   const s = STATE[state];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-medium ${s.text} ${large ? 'text-[15px]' : 'text-[13px]'}`} data-durum={state}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-medium ${s.text} ${large ? 'text-15' : 'text-13'}`} data-durum={state}>
       {state === 'running' ? <Loader2 size={large ? 15 : 13} className="animate-spin" /> : <span className={`rounded-full ${large ? 'w-3 h-3' : 'w-2.5 h-2.5'} ${s.dot}`} />}
       {s.label}
     </span>
@@ -53,7 +53,7 @@ function InfoGrid({ info }: { info: SystemInfo }) {
     ['Veri Klasörü', info.dataDir],
   ];
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 sm:gap-y-1.5 text-[14px] border border-line rounded p-4 bg-card" id="sistem-bilgileri">
+    <dl className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 sm:gap-y-1.5 text-14 border border-line rounded p-4 bg-card" id="sistem-bilgileri">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-muted">{k}</dt>
@@ -72,13 +72,13 @@ function ResultRow({ def, state, result }: { def: HealthCheckDef; state: RowStat
     <li className="py-3 border-b border-line last:border-b-0" data-kontrol={def.id}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0 flex-1">
-          <div className="font-medium text-[14px]">{def.title}</div>
-          {result && <div className="text-[13px] text-muted mt-0.5 break-words">{result.description}</div>}
+          <div className="font-medium text-14">{def.title}</div>
+          {result && <div className="text-13 text-muted mt-0.5 break-words">{result.description}</div>}
         </div>
         <HealthIndicator state={state} />
       </div>
       {problem && (
-        <div className="mt-2 border border-line rounded p-3 bg-card text-[13px] space-y-1.5">
+        <div className="mt-2 border border-line rounded p-3 bg-card text-13 space-y-1.5">
           <div>
             <span className="text-muted">Başlık: </span>
             <b>{result.title}</b>
@@ -107,7 +107,7 @@ function ResultRow({ def, state, result }: { def: HealthCheckDef; state: RowStat
             </div>
           )}
           {result.link && (
-            <Link to={result.link.to} className="btn-secondary !py-1 !px-2.5 text-[13px] mt-1">
+            <Link to={result.link.to} className="btn-secondary !py-1 !px-2.5 text-13 mt-1">
               İlgili Ekrana Git: {result.link.label} <ArrowRight size={14} />
             </Link>
           )}
@@ -247,7 +247,7 @@ export function SystemHealth() {
           </button>
         </div>
       </div>
-      <p className="text-[12.5px] text-muted">
+      <p className="text-12.5 text-muted">
         Kontroller yalnızca okuma yapar; hiçbir kayıt değiştirilmez veya silinmez. Tanılama raporunda öğrenci bilgileri, şifreler, oturum bilgileri ve veritabanı içeriği
         yer almaz.
       </p>
@@ -255,10 +255,10 @@ export function SystemHealth() {
       {done && (
         <div className="border border-line rounded p-4 bg-card flex flex-wrap items-center justify-between gap-3" data-testid="genel-durum">
           <div>
-            <div className="text-[12px] text-muted">Genel Durum</div>
+            <div className="text-12 text-muted">Genel Durum</div>
             <HealthIndicator state={overall} large />
           </div>
-          <div className="text-[13px] text-muted">
+          <div className="text-13 text-muted">
             {list.filter((r) => r.status === 'ok').length} sağlıklı · {list.filter((r) => r.status === 'warning').length} uyarı · {list.filter((r) => r.status === 'error').length} hata
             <br />
             Kontrol zamanı: {dt(finishedAt)}
@@ -273,14 +273,14 @@ export function SystemHealth() {
             <div key={cat} className="border border-line rounded bg-card" data-grup={cat}>
               <div className="px-4 pt-3 pb-2 border-b border-line">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-semibold text-[14.5px]">{title}</h3>
+                  <h3 className="font-semibold text-14.5">{title}</h3>
                   {done && (
-                    <span className="text-[12.5px] text-muted">
+                    <span className="text-12.5 text-muted">
                       {count(cat, 'error')} hata · {count(cat, 'warning')} uyarı
                     </span>
                   )}
                 </div>
-                <p className="text-[12.5px] text-muted">{desc}</p>
+                <p className="text-12.5 text-muted">{desc}</p>
               </div>
               <ul className="px-4">
                 {items.map((d) => (

@@ -10,6 +10,7 @@ import { BookStatusBadge, CategoryText, Field, Notice, PageHeader, ShelfText } f
 import { normalizeShelfInput, ShelfInput, useShelves } from '../components/ShelfInput';
 import { useToast } from '../components/Toast';
 import { playSound } from '../services/sound';
+import { TableWrap } from '../components/TableWrap';
 
 type Check = { kind: 'exists'; book: BookDetail } | { kind: 'free'; barcode: string } | null;
 
@@ -101,14 +102,14 @@ export default function BookCreatePage() {
     <div>
       <PageHeader title="Kitap Gir" description="Kütüphaneye yeni kitap kaydedin. Barkod okuyucu ile okutabilir veya elle yazabilirsiniz." />
       {presetShelf && (
-        <div className="mb-5 max-w-[720px]">
+        <div className="mb-5 max-w-[calc(720px*var(--genislik))]">
           <Notice kind="info">
             Kitaplar <b className="font-mono">{presetShelf}</b> rafına eklenecek. "Son raf numarasını koru" seçeneği açık olduğu sürece raf numarası her kayıttan sonra korunur.
           </Notice>
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,720px)_1fr] gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,calc(720px*var(--genislik)))_1fr] gap-8">
         <form onSubmit={submit} className="space-y-5" noValidate>
           <Field label="Kitap Adı" htmlFor="name">
             <input ref={nameRef} id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={300} />
@@ -159,14 +160,14 @@ export default function BookCreatePage() {
           {check?.kind === 'free' && <Notice kind="success">"{check.barcode}" barkodu kullanılabilir. Kaydetmek için "Kitabı Kaydet" butonuna basın.</Notice>}
           {error && <Notice kind="error">{error}</Notice>}
 
-          <label className="flex items-start gap-2.5 text-[14px] cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-14 cursor-pointer select-none">
             <input type="checkbox" className="checkbox mt-0.5" checked={series} onChange={(e) => setSeries(e.target.checked)} />
             <span>
               <b>Seri kayıt</b> — Kaydettikten sonra kitap adı, yazar adı, kategori ve tür korunur, yalnızca barkod temizlenir. Aynı kitabın birden fazla nüshasını
               hızlıca kaydetmek için kullanın.
             </span>
           </label>
-          <label className="flex items-start gap-2.5 text-[14px] cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-14 cursor-pointer select-none">
             <input type="checkbox" className="checkbox mt-0.5" checked={keepShelf} onChange={(e) => setKeepShelf(e.target.checked)} />
             <span>
               <b>Son raf numarasını koru</b> — Kaydettikten sonra raf numarası temizlenmez. Aynı rafa ait kitapları art arda kaydederken kullanın.
@@ -174,10 +175,10 @@ export default function BookCreatePage() {
           </label>
 
           <div className="flex flex-wrap gap-2 pt-2">
-            <button ref={saveRef} type="submit" className="btn-primary h-11 px-6" disabled={busy}>
+            <button ref={saveRef} type="submit" className="btn-primary min-h-11 px-6" disabled={busy}>
               {busy ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Kitabı Kaydet
             </button>
-            <button type="button" className="btn-secondary h-11 px-5" onClick={() => clear(false)}>
+            <button type="button" className="btn-secondary min-h-11 px-5" onClick={() => clear(false)}>
               <Eraser size={18} /> Formu Temizle
             </button>
           </div>
@@ -185,7 +186,7 @@ export default function BookCreatePage() {
 
         <div>
           <h2 className="section-title mb-3">Bu oturumda kaydedilen kitaplar</h2>
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -221,7 +222,7 @@ export default function BookCreatePage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </div>
       </div>
     </div>

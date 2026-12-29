@@ -66,8 +66,8 @@ export default function PrintPage() {
   return (
     <div className="print-root min-h-full">
       <div className="no-print sticky top-0 z-10 bg-page border-b border-line px-4 py-3 flex flex-wrap items-center gap-3">
-        <div className="font-semibold text-[15px] mr-auto">Yazdırma Önizlemesi</div>
-        <label className="text-[13px] flex items-center gap-2">
+        <div className="font-semibold text-15 mr-auto">Yazdırma Önizlemesi</div>
+        <label className="text-13 flex items-center gap-2">
           Sayfa yönü
           <select className="input h-9 w-36" value={orientation} onChange={(e) => setOrientation(e.target.value as 'portrait' | 'landscape')}>
             <option value="portrait">Dikey (A4)</option>

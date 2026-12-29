@@ -1,5 +1,6 @@
 import type { SchoolYearReport } from '../types';
 import { fmtNumber } from '../services/format';
+import { TableWrap } from './TableWrap';
 
 /**
  * Kütüphane Faaliyet Raporu görünümü (ekran ve yazdırma ortak).
@@ -24,8 +25,8 @@ export function BarChart({ title, labels, values }: { title: string; labels: str
   const bw = Math.min(30, slot * 0.6);
   return (
     <figure className="sy-chart">
-      <figcaption className="font-semibold text-[13px] mb-1">{title}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="w-full h-auto" style={{ maxHeight: 260 }}>
+      <figcaption className="font-semibold text-13 mb-1">{title}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="w-full h-auto" style={{ maxHeight: 'calc(260px * var(--genislik))' }}>
         {[0, 1, 2, 3, 4].map((i) => {
           const y = top + chartH - (chartH * i) / 4;
           return (
@@ -64,13 +65,13 @@ export function HBarChart({ title, labels, values }: { title: string; labels: st
   const max = Math.max(1, ...values);
   return (
     <figure className="sy-chart">
-      <figcaption className="font-semibold text-[13px] mb-2">{title}</figcaption>
+      <figcaption className="font-semibold text-13 mb-2">{title}</figcaption>
       {values.length === 0 ? (
-        <p className="text-[13px] opacity-70">Bu dönemde ödünç işlemi yapılmadı.</p>
+        <p className="text-13 opacity-70">Bu dönemde ödünç işlemi yapılmadı.</p>
       ) : (
         <div className="space-y-1.5">
           {values.map((v, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,42%)_1fr] gap-2 items-center text-[12px]">
+            <div key={i} className="grid grid-cols-[minmax(0,42%)_1fr] gap-2 items-center text-12">
               <div className="truncate" title={labels[i]}>
                 {labels[i]}
               </div>
@@ -104,9 +105,9 @@ export function summaryItems(r: SchoolYearReport): [string, number | null, strin
 /** Rapor gövdesi: özet, grafikler ve tablolar */
 export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: boolean }) {
   const tableCls = print ? 'print-table' : 'table';
-  const wrap = (t: JSX.Element) => (print ? t : <div className="table-wrap">{t}</div>);
+  const wrap = (t: JSX.Element) => (print ? t : <TableWrap>{t}</TableWrap>);
   if (!r.available) {
-    return <p className={print ? '' : 'text-[14px]'}>{r.unavailableReason}</p>;
+    return <p className={print ? '' : 'text-14'}>{r.unavailableReason}</p>;
   }
   return (
     <div className="space-y-6">
@@ -115,14 +116,14 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
         <div className={`grid gap-2 ${print ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'}`}>
           {summaryItems(r).map(([k, v, d]) => (
             <div key={k} className={print ? 'sy-box' : 'border border-line rounded p-3 bg-card'} data-gosterge={k}>
-              <div className={print ? 'text-[9pt]' : 'text-[12px] text-muted'}>{k}</div>
-              <div className={print ? 'text-[15pt] font-bold' : 'text-[22px] font-semibold tabular-nums'}>{v == null ? 'Hesaplanamadı' : fmtNumber(v)}</div>
-              {d && <div className={print ? 'text-[8pt]' : 'text-[11.5px] text-muted'}>{d}</div>}
+              <div className={print ? 'text-[9pt]' : 'text-12 text-muted'}>{k}</div>
+              <div className={print ? 'text-[15pt] font-bold' : 'text-22 font-semibold tabular-nums'}>{v == null ? 'Hesaplanamadı' : fmtNumber(v)}</div>
+              {d && <div className={print ? 'text-[8pt]' : 'text-11.5 text-muted'}>{d}</div>}
             </div>
           ))}
         </div>
         {r.busiestMonths.length > 0 && (
-          <p className={print ? 'mt-2 text-[9.5pt]' : 'mt-3 text-[14px]'}>
+          <p className={print ? 'mt-2 text-[9.5pt]' : 'mt-3 text-14'}>
             <b>En yoğun aylar:</b> {r.busiestMonths.map((m) => `${m.label} (${m.loans} ödünç)`).join(', ')}
           </p>
         )}

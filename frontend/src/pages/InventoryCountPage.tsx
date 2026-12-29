@@ -11,6 +11,7 @@ import { EmptyRow, Notice, PageHeader, Pagination, ShelfText, Spinner, StatusPil
 import { useToast } from '../components/Toast';
 import { playSound } from '../services/sound';
 import { COUNT_STATUS_LABEL } from './InventoryPage';
+import { TableWrap } from '../components/TableWrap';
 
 type Feedback =
   | { kind: 'ok'; data: ScanResult }
@@ -42,7 +43,7 @@ function ResultBadge({ item, completed }: { item: InventoryItem; completed: bool
       return completed ? (
         <StatusPill status="LOST" label={item.markedLostAt ? 'Bulunamadı · Kayıp işaretlendi' : 'Bulunamadı'} />
       ) : (
-        <span className="text-[13px] text-muted">Henüz sayılmadı</span>
+        <span className="text-13 text-muted">Henüz sayılmadı</span>
       );
   }
 }
@@ -195,19 +196,19 @@ export default function InventoryCountPage() {
       {count.status === 'PAUSED' && (
         <section className="border-2 border-ink rounded p-5 my-6 flex flex-col md:flex-row md:items-center gap-4">
           <div className="flex-1">
-            <h2 className="text-[17px] font-semibold">Sayım duraklatıldı</h2>
-            <p className="text-[14px] text-muted mt-1">
+            <h2 className="text-17 font-semibold">Sayım duraklatıldı</h2>
+            <p className="text-14 text-muted mt-1">
               Okutulan kitapların tamamı kaydedildi{count.pausedAt ? ` (${fmtDateTime(count.pausedAt)})` : ''}. Kaldığınız yerden devam edebilirsiniz.
             </p>
           </div>
-          <button className="btn-primary h-12 px-6 text-[15px]" onClick={() => act('resume')} disabled={!!busy}>
+          <button className="btn-primary min-h-12 px-6 text-15" onClick={() => act('resume')} disabled={!!busy}>
             <Play size={18} /> Sayıma Devam Et
           </button>
         </section>
       )}
 
       {count.status === 'ACTIVE' && (
-        <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,640px)_1fr] gap-6 my-6">
+        <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,calc(640px*var(--genislik)))_1fr] gap-6 my-6">
           <div className="space-y-4">
             {count.scope === 'ALL' ? (
               <div>
@@ -219,8 +220,8 @@ export default function InventoryCountPage() {
                 </div>
               </div>
             ) : (
-              <div className="text-[14px]">
-                Sayılan raf: <ShelfText shelf={count.shelfNumber} className="text-[16px]" />
+              <div className="text-14">
+                Sayılan raf: <ShelfText shelf={count.shelfNumber} className="text-16" />
               </div>
             )}
             <div>
@@ -234,13 +235,13 @@ export default function InventoryCountPage() {
                 autoFocus
                 placeholder="Barkodu okutun veya yazıp Enter tuşuna basın"
               />
-              <p className="text-[12px] text-muted mt-1">Her okutmadan sonra alan temizlenir ve yeni okutmaya hazır olur. Aynı kitap ikinci kez sayılmaz.</p>
+              <p className="text-12 text-muted mt-1">Her okutmadan sonra alan temizlenir ve yeni okutmaya hazır olur. Aynı kitap ikinci kez sayılmaz.</p>
             </div>
             <ScanFeedback feedback={feedback} onConditionFixed={() => setItemsVersion((v) => v + 1)} />
           </div>
           <div>
             <h2 className="section-title mb-2">Son okutulan kitaplar</h2>
-            <div className="table-wrap">
+            <TableWrap>
               <table className="table">
                 <thead>
                   <tr>
@@ -257,7 +258,7 @@ export default function InventoryCountPage() {
                       <td className="whitespace-nowrap text-muted tabular-nums">{i.scannedAt ? new Date(i.scannedAt).toLocaleTimeString('tr-TR') : ''}</td>
                       <td>
                         {i.name}
-                        <div className="text-[12px] text-muted font-mono">{i.barcode}</div>
+                        <div className="text-12 text-muted font-mono">{i.barcode}</div>
                       </td>
                       <td>
                         <ShelfText shelf={i.currentShelf} />
@@ -269,7 +270,7 @@ export default function InventoryCountPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </div>
         </section>
       )}
@@ -317,7 +318,7 @@ export default function InventoryCountPage() {
               Seçilen <b>{fmtNumber(lostTargets.length)}</b> kitabın durumu <b>"Kayıp"</b> olarak değiştirilecek. Kayıp kitaplar ödünç verilemez ve silinemez.
             </p>
             {lostTargets.length <= 5 && (
-              <ul className="mt-2 list-disc pl-5 text-[13px]">
+              <ul className="mt-2 list-disc pl-5 text-13">
                 {lostTargets.map((t) => (
                   <li key={t.id}>
                     {t.name} — <span className="font-mono">{t.barcode}</span>
@@ -348,13 +349,13 @@ function StatsPanel({ stats, completed }: { stats: InventoryStats; completed: bo
       <div className="border border-line rounded grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-px bg-line overflow-hidden">
         {cells.map(([label, value, tone]) => (
           <div key={label} className="bg-card px-4 py-4">
-            <div className="text-[13px] text-muted leading-snug">{label}</div>
-            <div className={`text-[26px] font-semibold mt-1 tabular-nums ${tone || ''}`}>{fmtNumber(value)}</div>
+            <div className="text-13 text-muted leading-snug">{label}</div>
+            <div className={`text-26 font-semibold mt-1 tabular-nums ${tone || ''}`}>{fmtNumber(value)}</div>
           </div>
         ))}
         <div className="bg-card px-4 py-4">
-          <div className="text-[13px] text-muted leading-snug">Tamamlanma</div>
-          <div className="text-[26px] font-semibold mt-1 tabular-nums">%{stats.completion.toLocaleString('tr-TR')}</div>
+          <div className="text-13 text-muted leading-snug">Tamamlanma</div>
+          <div className="text-26 font-semibold mt-1 tabular-nums">%{stats.completion.toLocaleString('tr-TR')}</div>
         </div>
       </div>
       <div className="mt-3 h-3 rounded-full bg-subtle border border-line overflow-hidden" role="progressbar" aria-valuenow={stats.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Sayım ilerlemesi">
@@ -402,7 +403,7 @@ function ScanFeedback({ feedback, onConditionFixed }: { feedback: Feedback | nul
     <Notice kind={tone}>
       <div className="font-semibold mb-1">{head}</div>
       <div className="text-ink">
-        <div className="text-[16px] font-semibold">{r.book.name}</div>
+        <div className="text-16 font-semibold">{r.book.name}</div>
         <div>{r.book.author}</div>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
           <span>
@@ -419,12 +420,12 @@ function ScanFeedback({ feedback, onConditionFixed }: { feedback: Feedback | nul
         </div>
       </div>
       {r.misplaced && (
-        <div className="mt-2 text-[15px] font-semibold text-ink">
-          Doğru raf: <span className="font-mono text-[18px]">{r.book.shelfNumber}</span>
+        <div className="mt-2 text-15 font-semibold text-ink">
+          Doğru raf: <span className="font-mono text-18">{r.book.shelfNumber}</span>
         </div>
       )}
       {r.warnings.length > 0 && (
-        <ul className="mt-2 list-disc pl-5 text-[13px]">
+        <ul className="mt-2 list-disc pl-5 text-13">
           {r.warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
@@ -455,13 +456,13 @@ function CompletedSummary({ count }: { count: InventoryDetail }) {
       <div className="border border-line rounded grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-px bg-line overflow-hidden">
         {cells.map(([label, value, tone]) => (
           <div key={label} className="bg-card px-4 py-4">
-            <div className="text-[13px] text-muted leading-snug min-h-[34px]">{label}</div>
-            <div className={`text-[26px] font-semibold mt-1 tabular-nums ${tone}`}>{fmtNumber(value)}</div>
+            <div className="text-13 text-muted leading-snug min-h-[calc(34px*var(--yazi))]">{label}</div>
+            <div className={`text-26 font-semibold mt-1 tabular-nums ${tone}`}>{fmtNumber(value)}</div>
           </div>
         ))}
       </div>
       {c.missingCount > 0 && (
-        <p className="text-[13px] text-muted mt-2">
+        <p className="text-13 text-muted mt-2">
           Bulunamayan kitaplar otomatik olarak kayıp yapılmadı. Aşağıdaki "Bulunamayan" listesinden seçerek kayıp olarak işaretleyebilirsiniz.
         </p>
       )}
@@ -562,16 +563,16 @@ function ItemsSection({
       <div className="flex flex-wrap items-end gap-3 mb-3">
         <div className="relative w-full max-w-sm">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-          <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı, yazar, barkod veya raf ara" aria-label="Sayım listesinde ara" />
+          <input className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kitap adı, yazar, barkod veya raf ara" aria-label="Sayım listesinde ara" />
         </div>
         {canMark && selected.size > 0 && (
           <button className="btn-danger" onClick={() => onMarkLost([...selected.values()])}>
             <Flag size={16} /> Seçilen {fmtNumber(selected.size)} Kitabı Kayıp Olarak İşaretle
           </button>
         )}
-        {data && <span className="text-[13px] text-muted">{fmtNumber(data.total)} kitap</span>}
+        {data && <span className="text-13 text-muted">{fmtNumber(data.total)} kitap</span>}
       </div>
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -611,7 +612,7 @@ function ItemsSection({
                   <td className="text-muted tabular-nums">{i.rowNo}</td>
                   <td className="font-medium">
                     {i.name}
-                    {!i.inScope && <div className="text-[12px] text-muted font-normal">Sayım listesi dışında okutuldu</div>}
+                    {!i.inScope && <div className="text-12 text-muted font-normal">Sayım listesi dışında okutuldu</div>}
                   </td>
                   <td>{i.author}</td>
                   <td className="font-mono">{i.barcode}</td>
@@ -629,7 +630,7 @@ function ItemsSection({
                           <Flag size={14} /> Kayıp İşaretle
                         </button>
                       ) : (
-                        <span className="text-[13px] text-muted">{i.markedLostAt ? 'İşaretlendi' : i.bookExists ? 'Zaten kayıp' : 'Kitap silinmiş'}</span>
+                        <span className="text-13 text-muted">{i.markedLostAt ? 'İşaretlendi' : i.bookExists ? 'Zaten kayıp' : 'Kitap silinmiş'}</span>
                       )
                     ) : (
                       <span className="text-muted">{i.scannedAt ? fmtDateTime(i.scannedAt) : '—'}</span>
@@ -640,10 +641,10 @@ function ItemsSection({
             })}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data && <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />}
       {!completed && (
-        <p className="text-[12px] text-muted mt-3 flex items-center gap-1.5">
+        <p className="text-12 text-muted mt-3 flex items-center gap-1.5">
           <RefreshCw size={12} /> Liste her okutmadan sonra güncellenir. Sayım sırasında yapılan ödünç ve iade işlemleri dikkate alınır.
         </p>
       )}

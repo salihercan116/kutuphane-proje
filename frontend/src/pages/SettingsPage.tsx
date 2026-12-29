@@ -16,13 +16,14 @@ import { MailBackupSettings } from '../components/MailBackupSettings';
 import { UpdateSettings } from '../components/UpdateSettings';
 import { PasswordInput } from '../components/PasswordInput';
 import { isAdmin } from '../utils/permissions';
+import { TableWrap } from '../components/TableWrap';
 
 function Section({ title, description, children, id }: { title: string; description: string; children: ReactNode; id?: string }) {
   return (
-    <section id={id} className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,640px)] gap-4 lg:gap-10 py-7 border-b border-line scroll-mt-20">
+    <section id={id} className="grid grid-cols-1 lg:grid-cols-[calc(300px*var(--genislik))_minmax(0,calc(640px*var(--genislik)))] gap-4 lg:gap-10 py-7 border-b border-line scroll-mt-20">
       <div>
         <h2 className="section-title">{title}</h2>
-        <p className="text-[13px] text-muted mt-1">{description}</p>
+        <p className="text-13 text-muted mt-1">{description}</p>
       </div>
       <div>{children}</div>
     </section>
@@ -35,7 +36,7 @@ const FREQ_LABEL: Record<number, string> = { 0: 'Kapalı', 15: '15 Günde Bir', 
 function BackupInfo({ label, children, testId, strong, wide }: { label: string; children: ReactNode; testId?: string; strong?: boolean; wide?: boolean }) {
   return (
     <div className={`min-w-0 ${wide ? 'col-span-full' : ''}`}>
-      <dt className="text-[12.5px] text-muted">{label}</dt>
+      <dt className="text-12.5 text-muted">{label}</dt>
       <dd className={`mt-0.5 tabular-nums ${strong ? 'font-semibold' : ''}`} data-testid={testId}>
         {children}
       </dd>
@@ -326,8 +327,8 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="label" htmlFor="s-days">Varsayılan Kitap İade Süresi (gün)</label>
-                <input id="s-days" type="number" min={1} max={365} className="input max-w-[160px]" value={days} onChange={(e) => setDays(e.target.value)} />
-                <p className="text-[12px] text-muted mt-1">Yeni ödünç işlemlerinde uygulanır. Mevcut kayıtların iade tarihi değişmez.</p>
+                <input id="s-days" type="number" min={1} max={365} className="input max-w-[calc(160px*var(--genislik))]" value={days} onChange={(e) => setDays(e.target.value)} />
+                <p className="text-12 text-muted mt-1">Yeni ödünç işlemlerinde uygulanır. Mevcut kayıtların iade tarihi değişmez.</p>
               </div>
               <div>
                 <span className="label">Uygulama Logosu</span>
@@ -336,7 +337,7 @@ export default function SettingsPage() {
                     <AppLogo src={logo} className="w-full h-full" alt="Uygulama logosu önizleme" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[13px] text-ink mb-2">{logo ? 'Yüklenen okul logosu kullanılıyor.' : 'Varsayılan logo kullanılıyor.'}</div>
+                    <div className="text-13 text-ink mb-2">{logo ? 'Yüklenen okul logosu kullanılıyor.' : 'Varsayılan logo kullanılıyor.'}</div>
                     <div className="flex flex-wrap gap-2">
                       <label className="btn-secondary cursor-pointer">
                         <ImageUp size={16} /> Logo Seç
@@ -358,7 +359,7 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 </div>
-                <p className="text-[12px] text-muted mt-1">
+                <p className="text-12 text-muted mt-1">
                   Giriş ekranında, sol menüde ve Excel raporlarında kullanılır. PNG, JPG veya WEBP, en fazla 500 KB. Logo bu bilgisayarda saklanır; değişiklik
                   “Ayarları Kaydet” ile uygulanır.
                 </p>
@@ -396,7 +397,7 @@ export default function SettingsPage() {
               <PasswordInput id="a-np2" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} autoComplete="new-password" />
             </div>
           </div>
-          <p className="text-[12px] text-muted -mt-2">Şifre en az 8 karakter olmalı, harf ve rakam içermelidir. Şifreyi değiştirmeyecekseniz boş bırakın.</p>
+          <p className="text-12 text-muted -mt-2">Şifre en az 8 karakter olmalı, harf ve rakam içermelidir. Şifreyi değiştirmeyecekseniz boş bırakın.</p>
           <div>
             <label className="label" htmlFor="a-cp">Mevcut Şifre</label>
             <PasswordInput
@@ -434,7 +435,7 @@ export default function SettingsPage() {
                 className={`inline-block h-4 w-4 rounded-full transition-transform ${soundOn ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted'}`}
               />
             </button>
-            <span className="text-[14px] font-medium flex items-center gap-1.5">
+            <span className="text-14 font-medium flex items-center gap-1.5">
               {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />} Bildirim sesleri {soundOn ? 'açık' : 'kapalı'}
             </span>
           </label>
@@ -480,7 +481,7 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <dl
                   id="yedek-durumu"
-                  className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-6 gap-y-3 text-[14px] border border-line rounded p-4 bg-card"
+                  className="grid grid-cols-[repeat(auto-fit,minmax(calc(13rem*var(--genislik)),1fr))] gap-x-6 gap-y-3 text-14 border border-line rounded p-4 bg-card"
                 >
                   <BackupInfo label="Otomatik Yedekleme" testId="oto-yedek-durum" strong>
                     {status.running ? 'Yedek alınıyor...' : status.enabled ? 'Açık' : 'Kapalı'}
@@ -520,7 +521,7 @@ export default function SettingsPage() {
                     Son otomatik yedekleme başarısız oldu ({fmtDateTime(status.lastBackupErrorAt)}): {status.lastBackupError}
                   </Notice>
                 )}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(calc(17rem*var(--genislik)),1fr))] gap-4">
                   <div>
                     <label className="label" htmlFor="b-freq">Yedekleme Sıklığı</label>
                     <select id="b-freq" className="input" value={freq} onChange={(e) => setFreq(e.target.value)} aria-describedby="b-freq-aciklama">
@@ -528,7 +529,7 @@ export default function SettingsPage() {
                       <option value="30">30 Günde Bir</option>
                       <option value="0">Kapalı</option>
                     </select>
-                    <p id="b-freq-aciklama" className="text-[12px] text-muted mt-1">
+                    <p id="b-freq-aciklama" className="text-12 text-muted mt-1">
                       Belirlenen süre dolduğunda bir adet otomatik yedek oluşturulur.
                     </p>
                   </div>
@@ -544,7 +545,7 @@ export default function SettingsPage() {
                       onChange={(e) => setKeep(e.target.value)}
                       aria-describedby="b-keep-aciklama"
                     />
-                    <p id="b-keep-aciklama" className="text-[12px] text-muted mt-1">
+                    <p id="b-keep-aciklama" className="text-12 text-muted mt-1">
                       Belirlenen sayı aşıldığında en eski otomatik yedek silinir. Manuel yedekler korunur.
                     </p>
                   </div>
@@ -553,13 +554,13 @@ export default function SettingsPage() {
                   <label className="label" htmlFor="b-loc">Alternatif Yedekleme Konumu (isteğe bağlı)</label>
                   <input
                     id="b-loc"
-                    className="input font-mono text-[13px]"
+                    className="input font-mono text-13"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="Örn. E:\KutuphaneYedekleri"
                     autoComplete="off"
                   />
-                  <p className="text-[12px] text-muted mt-1 break-all">
+                  <p className="text-12 text-muted mt-1 break-all">
                     Boş bırakılırsa varsayılan konum kullanılır: {status.defaultLocation}. Seçilen konuma (ör. USB bellek) ulaşılamazsa yedek varsayılan konuma alınır.
                     Elle alınan yedekler ve güncelleme öncesi yedekler otomatik olarak silinmez.
                   </p>
@@ -587,7 +588,7 @@ export default function SettingsPage() {
                   <RefreshCw size={16} /> Yenile
                 </button>
               </div>
-              <div className="table-wrap max-h-80 overflow-y-auto">
+              <TableWrap className="max-h-80 overflow-y-auto">
                 <table className="table">
                   <thead>
                     <tr>
@@ -608,9 +609,9 @@ export default function SettingsPage() {
                     )}
                     {backups.map((b) => (
                       <tr key={b.loc + b.name}>
-                        <td className="font-mono text-[12px] break-all">
+                        <td className="font-mono text-12 break-all">
                           {b.name}
-                          {b.loc === 'custom' && <div className="text-muted font-sans text-[11.5px]">Alternatif konum</div>}
+                          {b.loc === 'custom' && <div className="text-muted font-sans text-11.5">Alternatif konum</div>}
                         </td>
                         <td className="whitespace-nowrap">{b.kindLabel}</td>
                         <td className="whitespace-nowrap">{fmtDateTime(b.createdAt)}</td>
@@ -634,7 +635,7 @@ export default function SettingsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             </div>
           </Section>
 

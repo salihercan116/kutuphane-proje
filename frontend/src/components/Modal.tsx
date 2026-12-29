@@ -12,7 +12,7 @@ interface ModalProps {
   closeDisabled?: boolean;
 }
 
-const widths = { sm: 'max-w-md', confirm: 'max-w-[540px]', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
+const widths = { sm: 'max-w-md', confirm: 'max-w-[calc(540px*var(--genislik))]', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
 
 export function Modal({ open, title, onClose, children, footer, width = 'md', closeDisabled }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -57,7 +57,7 @@ export function Modal({ open, title, onClose, children, footer, width = 'md', cl
         className={`w-full ${widths[width]} bg-card text-ink rounded border border-line shadow-pop my-auto outline-none`}
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
-          <h2 className="text-[16px] font-semibold">{title}</h2>
+          <h2 className="text-16 font-semibold">{title}</h2>
           <button onClick={onClose} disabled={closeDisabled} className="text-muted hover:text-ink p-1 disabled:opacity-40" aria-label="Kapat">
             <X size={18} />
           </button>
@@ -98,7 +98,7 @@ export function ConfirmDialog({ open, title, message, confirmText, danger, busy,
         </>
       }
     >
-      <div className="text-[14px] leading-relaxed">{message}</div>
+      <div className="text-14 leading-relaxed">{message}</div>
     </Modal>
   );
 }
@@ -106,11 +106,11 @@ export function ConfirmDialog({ open, title, message, confirmText, danger, busy,
 /** Etiket - değer satırı (detay görünümleri için) */
 export function InfoGrid({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-[180px_1fr] border border-line rounded overflow-hidden">
+    <dl className="grid grid-cols-1 sm:grid-cols-[calc(180px*var(--genislik))_1fr] border border-line rounded overflow-hidden">
       {rows.map(([k, v], i) => (
         <div key={k} className={`contents`}>
-          <dt className={`px-3 py-2 bg-subtle text-[13px] font-semibold ${i ? 'border-t border-line' : ''}`}>{k}</dt>
-          <dd className={`px-3 py-2 text-[14px] break-words ${i ? 'sm:border-t border-line' : ''}`}>{v}</dd>
+          <dt className={`px-3 py-2 bg-subtle text-13 font-semibold ${i ? 'border-t border-line' : ''}`}>{k}</dt>
+          <dd className={`px-3 py-2 text-14 break-words ${i ? 'sm:border-t border-line' : ''}`}>{v}</dd>
         </div>
       ))}
     </dl>

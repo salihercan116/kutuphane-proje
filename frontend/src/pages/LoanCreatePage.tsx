@@ -8,6 +8,7 @@ import { BookStatusBadge, CONDITION_LABEL, Field, InfoGridInline, Notice, ShelfT
 import { InfoGrid, Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 import { playSound } from '../services/sound';
+import { TableWrap } from '../components/TableWrap';
 
 /** Tek işlemde verilebilecek en fazla kitap (sunucudaki sınırla aynı) */
 const MAX_BOOKS = 30;
@@ -189,11 +190,11 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
 
   return (
     <div>
-      <p className="text-muted text-[14px] mb-5">
+      <p className="text-muted text-14 mb-5">
         Öğrenci bilgilerini bir kez yazın, verilecek kitapların barkodlarını art arda okutun.{loanDays ? ` İade süresi: ${loanDays} gün.` : ''}
       </p>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_calc(340px*var(--genislik))] gap-8">
         <div className="space-y-5 min-w-0">
           <section className="space-y-4">
             <h2 className="section-title">Öğrenci Bilgileri</h2>
@@ -219,7 +220,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
               <BarcodeInput ref={barcodeRef} id="bc" value={barcode} onChange={setBarcode} onScan={scan} globalCapture={active} placeholder="Kitap barkodunu okutun (art arda okutabilirsiniz)" />
             </Field>
             {lookupBusy && (
-              <div className="flex items-center gap-2 text-[13px] text-muted">
+              <div className="flex items-center gap-2 text-13 text-muted">
                 <Loader2 size={15} className="animate-spin" /> Kitap aranıyor...
               </div>
             )}
@@ -235,11 +236,11 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
               <h2 className="section-title">Verilecek Kitaplar</h2>
-              <span className="text-[13px] text-muted">
+              <span className="text-13 text-muted">
                 En fazla {MAX_BOOKS} kitap · {items.length} kitap eklendi
               </span>
             </div>
-            <div className="table-wrap">
+            <TableWrap>
               <table className="table" id="verilecek-kitaplar">
                 <thead>
                   <tr>
@@ -281,20 +282,20 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </section>
 
-          <section className="border border-line rounded p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-[14px]" aria-label="İşlem özeti">
+          <section className="border border-line rounded p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-14" aria-label="İşlem özeti">
             <div className="min-w-0">
-              <div className="text-[12px] text-muted">Öğrenci</div>
+              <div className="text-12 text-muted">Öğrenci</div>
               <div className="font-semibold break-words">{student || '—'}</div>
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] text-muted">Okul Numarası</div>
+              <div className="text-12 text-muted">Okul Numarası</div>
               <div className="font-semibold break-words">{schoolNumber.trim() || '—'}</div>
             </div>
             <div>
-              <div className="text-[12px] text-muted">Verilecek Kitap Sayısı</div>
+              <div className="text-12 text-muted">Verilecek Kitap Sayısı</div>
               <div className="font-semibold tabular-nums" data-testid="kitap-sayisi">
                 {items.length}
               </div>
@@ -304,10 +305,10 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
           {error && <Notice kind="error">{error}</Notice>}
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary h-11 px-6" onClick={openConfirm} disabled={busy || lookupBusy}>
+            <button type="button" className="btn-primary min-h-11 px-6" onClick={openConfirm} disabled={busy || lookupBusy}>
               <ArrowUpFromLine size={18} /> Kitapları Ver
             </button>
-            <button type="button" className="btn-secondary h-11 px-5" onClick={clear}>
+            <button type="button" className="btn-secondary min-h-11 px-5" onClick={clear}>
               <Eraser size={18} /> Formu Temizle
             </button>
           </div>
@@ -326,7 +327,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
                   ['Planlanan İade', fmtDate(last.loans[0]?.dueDate)],
                 ]}
               />
-              <ul className="border border-line rounded divide-y divide-line text-[13px]">
+              <ul className="border border-line rounded divide-y divide-line text-13">
                 {last.loans.map((l) => (
                   <li key={l.id} className="px-3 py-2 flex flex-wrap gap-x-2">
                     <span className="font-medium break-words min-w-0">{l.book.name}</span>
@@ -336,7 +337,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
               </ul>
             </div>
           ) : (
-            <p className="text-muted text-[14px]">Bu oturumda henüz kitap verilmedi.</p>
+            <p className="text-muted text-14">Bu oturumda henüz kitap verilmedi.</p>
           )}
         </div>
       </div>
@@ -368,7 +369,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
               ['Planlanan İade Tarihi', dueText],
             ]}
           />
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -393,8 +394,8 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
                 ))}
               </tbody>
             </table>
-          </div>
-          <p className="text-[13px] text-muted">
+          </TableWrap>
+          <p className="text-13 text-muted">
             Onayladığınızda kitapların durumu sunucuda yeniden denetlenir. Kitaplardan biri verilemezse işlem tamamen iptal edilir ve hiçbir kayıt oluşturulmaz.
           </p>
           {confirmError && <Notice kind="error">{confirmError}</Notice>}

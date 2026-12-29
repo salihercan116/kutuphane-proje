@@ -10,6 +10,7 @@ import { EmptyRow, LoanStatusBadge, Notice, PageHeader, Pagination, ShelfText, S
 import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { can } from '../utils/permissions';
+import { TableWrap } from '../components/TableWrap';
 
 type Summary = { active: number; overdue: number; returned: number; all: number };
 const FILTERS = [
@@ -99,7 +100,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`px-4 h-10 -mb-px border-b-2 text-[14px] ${active ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}
+              className={`px-4 h-10 -mb-px border-b-2 text-14 ${active ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}
             >
               {f.label}
               {count !== undefined && (
@@ -110,14 +111,14 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
         })}
       </div>
 
-      <div className="mb-4 grid grid-cols-1 md:grid-cols-[minmax(260px,560px)_200px_auto] gap-3 items-end">
+      <div className="filters">
         <div>
           <label className="label" htmlFor="lq">Ara</label>
           <div className="relative">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
               id="lq"
-              className="input pl-10"
+              className="input input-icon"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Okul numarası, öğrenci adı/soyadı, kitap adı, yazar, barkod veya raf"
@@ -138,7 +139,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <option value="shelf">Raf numarası</option>
           </select>
         </div>
-        <div className="flex items-center gap-4 h-10">
+        <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 min-h-10">
           <button
             className="btn-secondary"
             onClick={() => {
@@ -151,7 +152,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <FilterX size={16} /> Filtreleri Temizle
           </button>
           {data && (
-            <span className="text-[14px]">
+            <span className="text-14">
               Bulunan: <b>{fmtNumber(data.total)}</b> kayıt
             </span>
           )}
@@ -160,7 +161,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -202,7 +203,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
                 <td className="whitespace-nowrap">{fmtDate(l.loanDate)}</td>
                 <td className="whitespace-nowrap">
                   {fmtDate(l.dueDate)}
-                  {l.extensionCount > 0 && <div className="text-[12px] text-muted">{l.extensionCount} kez uzatıldı</div>}
+                  {l.extensionCount > 0 && <div className="text-12 text-muted">{l.extensionCount} kez uzatıldı</div>}
                 </td>
                 <td>
                   <LoanStatusBadge status={l.displayStatus} days={l.overdueDays} />
@@ -233,7 +234,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data && <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />}
 
       <Modal open={!!detail} title="Ödünç İşlemi Detayı" width="lg" onClose={() => setDetail(null)} footer={<button className="btn-secondary" onClick={() => setDetail(null)}>Kapat</button>}>
@@ -424,7 +425,7 @@ function ExtendLoanModal({ loan, onClose, onSaved }: { loan: Loan; onClose: () =
             ))}
           </div>
           {mode !== 'custom' && (
-            <p className="text-[12px] text-muted mt-1.5">
+            <p className="text-12 text-muted mt-1.5">
               {current < today ? 'İade süresi geçtiği için süre bugünden itibaren eklenir.' : 'Süre mevcut iade tarihine eklenir.'}
             </p>
           )}
@@ -462,7 +463,7 @@ function ExtensionHistory({ loanId }: { loanId: number }) {
   return (
     <div>
       <h3 className="section-title mb-2">Süre Uzatma Geçmişi</h3>
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -487,7 +488,7 @@ function ExtensionHistory({ loanId }: { loanId: number }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </div>
   );
 }
@@ -539,7 +540,7 @@ function EditLoanModal({ loan, onClose, onSaved }: { loan: Loan; onClose: () => 
       }
     >
       <div className="space-y-4">
-        <div className="text-[14px] text-muted">
+        <div className="text-14 text-muted">
           {loan.book.name} · <span className="font-mono">{loan.book.barcode}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -28,6 +28,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { can, canSeeLoans, isAdmin } from '../utils/permissions';
 import { LoanList } from './LoansPage';
+import { TableWrap } from '../components/TableWrap';
 
 type Summary = { all: number; available: number; loaned: number; damaged: number; lost: number };
 type HistoryData = { book: Book; loans: Omit<Loan, 'book' | 'displayStatus'>[]; conditionLogs: ConditionLog[] };
@@ -310,9 +311,9 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       {canAdd && <BookImportPanel onImported={refreshAll} />}
 
       {/* Özet ve filtreler */}
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-4 text-[14px]">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-4 text-14">
         <span>
-          Toplam Kitap: <b className="text-[16px]">{data ? fmtNumber(data.summary.all) : '—'}</b>
+          Toplam Kitap: <b className="text-16">{data ? fmtNumber(data.summary.all) : '—'}</b>
         </span>
         <span>
           Kütüphanede: <b>{data ? fmtNumber(data.summary.available) : '—'}</b>
@@ -328,7 +329,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_160px_170px_180px_190px] gap-3 mb-3">
+      <div className="filters">
         <div>
           <label className="label" htmlFor="search">Ara (kitap adı, yazar, barkod, kategori, tür, raf, durum)</label>
           <BarcodeInput id="search" value={q} onChange={setQ} onScan={onScan} large={false} placeholder="Yazarak arayın veya barkod okutun" />
@@ -385,7 +386,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
           </select>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(170px,1fr)_minmax(150px,1fr)_minmax(180px,1fr)_160px_160px_auto] gap-3 mb-3 items-end">
+      <div className="filters">
         <div>
           <label className="label" htmlFor="category-filter">Kategori</label>
           <select
@@ -442,7 +443,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
           <button className="btn-secondary" onClick={clearFilters} disabled={!anyFilter}>
             <FilterX size={16} /> Filtreleri Temizle
           </button>
-          <span className="text-[14px]" aria-live="polite">
+          <span className="text-14" aria-live="polite">
             {loading && data ? (
               <span className="text-muted">Aranıyor...</span>
             ) : (
@@ -462,7 +463,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       {/* Toplu raf güncelleme çubuğu */}
       {selected.size > 0 && (
         <div className="flex flex-wrap items-end gap-3 mb-4 p-3 border border-line rounded bg-subtle">
-          <div className="text-[14px] font-semibold self-center mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
+          <div className="text-14 font-semibold self-center mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
           <div className="w-52">
             <label className="label" htmlFor="bulk-shelf">Yeni raf numarası</label>
             <ShelfInput id="bulk-shelf" value={bulkShelf} onChange={setBulkShelf} shelves={shelves} placeholder="Boş = Raf Belirtilmemiş" />
@@ -478,7 +479,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -578,7 +579,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data && (
         <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />
       )}
@@ -693,14 +694,14 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       <Modal open={!!history} title="Kitap Geçmişi" onClose={() => setHistory(null)} width="xl" footer={<button className="btn-secondary" onClick={() => setHistory(null)}>Kapat</button>}>
         {history && (
           <div className="space-y-4">
-            <div className="text-[14px] flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-14 flex flex-wrap items-center gap-x-2 gap-y-1">
               <b>{history.book.name}</b> — {history.book.author} · <span className="font-mono">{history.book.barcode}</span> · Raf:{' '}
               <ShelfText shelf={history.book.shelfNumber} />
               <BookStatusBadge status={history.book.status} condition={history.book.condition} />
             </div>
             <div>
               <h3 className="section-title mb-2">Ödünç geçmişi</h3>
-              <div className="table-wrap">
+              <TableWrap>
                 <table className="table">
                   <thead>
                     <tr>
@@ -735,7 +736,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             </div>
             <ConditionHistory logs={history.conditionLogs} />
           </div>
@@ -775,11 +776,11 @@ function ConditionEditor({ book, onChanged }: { book: BookDetail; onChanged: () 
   return (
     <div className="border border-line rounded p-4 space-y-3">
       <h3 className="section-title">Fiziksel Durum</h3>
-      <p className="text-[13px] text-muted">
+      <p className="text-13 text-muted">
         Hasarlı ve kayıp kitaplar ödünç verilemez ve silinemez. Ödünç durumu yalnızca Kitap Ödünç İşlemleri ekranından değişir; kitap ödünçteyse
         durumunun değiştirilmesi ödünç kaydını kapatmaz.
       </p>
-      <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-[calc(200px*var(--genislik))_1fr] gap-3">
         <div>
           <label className="label" htmlFor="cond">Durum</label>
           <select id="cond" className="input" value={condition} onChange={(e) => setCondition(e.target.value as BookCondition)}>
@@ -808,7 +809,7 @@ function ConditionHistory({ logs }: { logs: ConditionLog[] }) {
   return (
     <div>
       <h3 className="section-title mb-2">Durum geçmişi</h3>
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -835,7 +836,7 @@ function ConditionHistory({ logs }: { logs: ConditionLog[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </div>
   );
 }

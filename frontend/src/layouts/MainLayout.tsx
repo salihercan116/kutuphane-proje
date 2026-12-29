@@ -74,13 +74,13 @@ function NavEntry({ item: { to, label, icon: Icon }, nested = false }: { item: N
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-3 rounded ${nested ? 'h-9 text-[13.5px]' : 'h-10 text-[14px]'} ${
+        `flex items-center gap-3 px-3 rounded leading-tight py-1 ${nested ? 'min-h-9 text-13.5' : 'min-h-10 text-14'} ${
           isActive ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
         }`
       }
     >
       <Icon size={nested ? 16 : 18} strokeWidth={1.9} className="shrink-0" />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 break-words">{label}</span>
     </NavLink>
   );
 }
@@ -103,13 +103,13 @@ function NavSection({ group: { label, icon: Icon, children } }: { group: NavGrou
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={listId}
-        className={`w-full flex items-center gap-3 h-10 px-3 rounded text-[14px] text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
+        className={`w-full flex items-center gap-3 h-10 px-3 rounded text-14 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
       >
         <Icon size={18} strokeWidth={1.9} className="shrink-0" />
         <span className="flex-1 truncate text-left">{label}</span>
         <ChevronDown size={16} className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
-      <ul id={listId} hidden={!expanded} className="mt-0.5 ml-5 pl-2 border-l border-line space-y-0.5">
+      <ul id={listId} hidden={!expanded} className="mt-0.5 ml-3 pl-1 border-l border-line space-y-0.5">
         {children.map((c) => (
           <li key={c.to}>
             <NavEntry item={c} nested />
@@ -166,8 +166,8 @@ export function MainLayout() {
       <div className="h-16 flex items-center gap-3 px-5 border-b border-line">
         <AppLogo src={info?.schoolLogo} className="w-10 h-10" alt="Uygulama logosu" />
         <div className="leading-tight min-w-0">
-          <div className="text-[14px] font-semibold truncate">Kütüphane</div>
-          <div className="text-[12px] text-muted truncate">Yönetim Sistemi</div>
+          <div className="text-14 font-semibold truncate">Kütüphane</div>
+          <div className="text-12 text-muted truncate">Yönetim Sistemi</div>
         </div>
       </div>
       <ul className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
@@ -177,27 +177,27 @@ export function MainLayout() {
         <li className="pt-2 mt-2 border-t border-line">
           <button
             onClick={() => setConfirmLogout(true)}
-            className="w-full flex items-center gap-3 h-10 px-3 rounded text-[14px] text-ink hover:bg-card"
+            className="w-full flex items-center gap-3 h-10 px-3 rounded text-14 text-ink hover:bg-card"
           >
             <LogOut size={18} strokeWidth={1.9} />
             Çıkış Yap
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-[12px] text-muted">Sürüm 1.6</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7</div>
     </nav>
   );
 
   const layout = (
     <div className="min-h-full bg-page">
       {/* Masaüstü sabit menü */}
-      <aside className="hidden lg:block fixed inset-y-0 left-0 w-[260px] border-r border-line bg-sidebar z-30">{sidebar}</aside>
+      <aside className="hidden menu:block fixed inset-y-0 left-0 w-menu border-r border-line bg-sidebar z-30">{sidebar}</aside>
 
       {/* Mobil menü */}
       {open && (
-        <div className="lg:hidden fixed inset-0 z-40">
+        <div className="menu:hidden fixed inset-0 z-40">
           <div className="absolute inset-0 overlay" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[270px] bg-sidebar border-r border-line">
+          <aside className="absolute inset-y-0 left-0 w-menu max-w-[92vw] bg-sidebar border-r border-line">
             <button className="absolute right-3 top-4 p-1 text-muted" onClick={() => setOpen(false)} aria-label="Menüyü kapat">
               <X size={20} />
             </button>
@@ -206,28 +206,28 @@ export function MainLayout() {
         </div>
       )}
 
-      <div className="lg:pl-[260px] min-h-full flex flex-col">
+      <div className="menu:pl-menu min-h-full flex flex-col">
         <header className="sticky top-0 z-20 h-16 bg-page border-b border-line flex items-center gap-3 px-4 md:px-8">
-          <button className="lg:hidden p-2 -ml-2" onClick={() => setOpen(true)} aria-label="Menüyü aç">
+          <button className="menu:hidden p-2 -ml-2" onClick={() => setOpen(true)} aria-label="Menüyü aç">
             <Menu size={22} />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-semibold truncate">{info?.schoolName || 'Okul Adı'}</div>
-            <div className="text-[12px] text-muted truncate">{info?.libraryName || 'Okul Kütüphanesi'} · Kütüphane Yönetim Sistemi</div>
+            <div className="text-15 font-semibold truncate">{info?.schoolName || 'Okul Adı'}</div>
+            <div className="text-12 text-muted truncate">{info?.libraryName || 'Okul Kütüphanesi'}<span className="hidden lg:inline"> · Kütüphane Yönetim Sistemi</span></div>
           </div>
           <div className="flex items-center gap-3 shrink-0 sm:pr-4 sm:border-r border-line">
-            <div className="hidden md:block text-[13px] text-muted">{todayText}</div>
+            <div className="hidden md:block text-13 text-muted">{todayText}</div>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-2 text-[13px] shrink-0">
+          <div className="flex items-center gap-2 text-13 shrink-0">
             <UserCircle2 size={22} className="text-muted" />
             <div className="leading-tight hidden sm:block">
               <div className="font-medium">{user?.username}</div>
-              <div className="text-muted text-[12px]">{isAdmin(user) ? 'Yönetici' : 'Personel'}</div>
+              <div className="text-muted text-12">{isAdmin(user) ? 'Yönetici' : 'Personel'}</div>
             </div>
           </div>
         </header>
-        <main className="flex-1 px-4 md:px-8 py-6 md:py-8 w-full max-w-[1600px]">
+        <main className="flex-1 px-4 md:px-8 py-6 md:py-8 w-full max-w-[calc(1600px*var(--genislik))]">
           {canOpen(user, location.pathname) ? (
             <Outlet />
           ) : (

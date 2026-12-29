@@ -1,6 +1,6 @@
 {
   "name": "kutuphane-backend",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "guncellemeDeposu": "salihercan116/kutuphane-proje",
   "private": true,
   "description": "Okul Kütüphane Yönetim Sistemi - Backend",

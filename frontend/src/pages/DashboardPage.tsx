@@ -23,6 +23,7 @@ import { EmptyRow, PageHeader, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { can, canOpen, canSeeLoans } from '../utils/permissions';
+import { TableWrap } from '../components/TableWrap';
 
 const typeLabel = {
   BOOK_CREATE: 'Kitap Eklendi',
@@ -49,8 +50,8 @@ function StatCard({ label, value, icon: Icon, tone, to, allowed = true }: Stat) 
         <Icon size={17} strokeWidth={2} />
       </span>
       <span className="min-w-0">
-        <span className="block text-[12px] leading-tight text-ink">{label}</span>
-        <span className="tone-text block text-[18px] leading-6 font-semibold tabular-nums">{value === undefined ? '—' : fmtNumber(value)}</span>
+        <span className="block text-12 leading-tight text-ink">{label}</span>
+        <span className="tone-text block mt-1 text-18 leading-tight font-semibold tabular-nums">{value === undefined ? '—' : fmtNumber(value)}</span>
       </span>
     </>
   );
@@ -122,7 +123,7 @@ export default function DashboardPage() {
       {error && <div className="text-danger mb-4">{error}</div>}
 
       {/* İstatistikler: en fazla 4 haneli sayılar için kompakt, renkli kutular */}
-      <section aria-label="Kitap istatistikleri" className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+      <section aria-label="Kitap istatistikleri" className="grid grid-cols-2 min-[1440px]:grid-cols-4 gap-2.5">
         {stats.map((st) => (
           <StatCard key={st.label} {...st} />
         ))}
@@ -132,21 +133,21 @@ export default function DashboardPage() {
         <h2 className="section-title mb-3">Hızlı İşlemler</h2>
         <div className="flex flex-wrap gap-2">
           {canOpen(user, '/kitap-gir') && (
-            <Link to="/kitap-gir" className="btn tone-btn tone-blue h-11 px-5">
+            <Link to="/kitap-gir" className="btn tone-btn tone-blue min-h-11 px-5">
               <BookPlus size={18} /> Kitap Gir
             </Link>
           )}
           {can(user, 'kitap_verme') && (
-            <Link to="/odunc-islemleri" className="btn tone-btn tone-violet h-11 px-5">
+            <Link to="/odunc-islemleri" className="btn tone-btn tone-violet min-h-11 px-5">
               <ArrowUpFromLine size={18} /> Kitap Ödünç Ver
             </Link>
           )}
           {can(user, 'kitap_alma') && (
-            <Link to="/odunc-islemleri?sekme=iade" className="btn tone-btn tone-orange h-11 px-5">
+            <Link to="/odunc-islemleri?sekme=iade" className="btn tone-btn tone-orange min-h-11 px-5">
               <ArrowDownToLine size={18} /> Kitap İade Al
             </Link>
           )}
-          <button className="btn tone-btn tone-green h-11 px-5" onClick={downloadMeb} disabled={downloading}>
+          <button className="btn tone-btn tone-green min-h-11 px-5" onClick={downloadMeb} disabled={downloading}>
             <FileSpreadsheet size={18} /> {downloading ? 'Hazırlanıyor...' : 'Excel Listesi İndir'}
           </button>
         </div>
@@ -157,7 +158,7 @@ export default function DashboardPage() {
         {!data && !error ? (
           <Spinner />
         ) : (
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -187,7 +188,7 @@ export default function DashboardPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </section>
     </div>

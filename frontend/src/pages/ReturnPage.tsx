@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal';
 import { CONDITION_LABEL, Field, LoanStatusBadge, Notice, SHELF_NONE_LABEL, ShelfText } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { playSound } from '../services/sound';
+import { TableWrap } from '../components/TableWrap';
 
 /**
  * KİTAP İADE ALMA — Kitap Ödünç İşlemleri ekranının bir bölümü. İki aşamalı iade:
@@ -112,11 +113,11 @@ export function ReturnPanel({ active }: { active: boolean }) {
 
   return (
     <div>
-      <p className="text-muted text-[14px] mb-5">
+      <p className="text-muted text-14 mb-5">
         İade edilen kitabın barkodunu yazın veya okutun. Bilgileri onay penceresinde kontrol edip iade işlemini tamamlayın.
       </p>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,720px)_1fr] gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,calc(720px*var(--genislik)))_1fr] gap-8">
         <div className="space-y-5">
           <Field
             label="Kitap Barkod Kodu"
@@ -140,10 +141,10 @@ export function ReturnPanel({ active }: { active: boolean }) {
           </Field>
 
           <div className="flex flex-wrap gap-2">
-            <button className="btn-primary h-11 px-6" onClick={() => lookup(barcode)} disabled={looking || !!pending}>
+            <button className="btn-primary min-h-11 px-6" onClick={() => lookup(barcode)} disabled={looking || !!pending}>
               {looking ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />} İade Al
             </button>
-            <button className="btn-secondary h-11 px-5" onClick={clear} disabled={looking}>
+            <button className="btn-secondary min-h-11 px-5" onClick={clear} disabled={looking}>
               <Eraser size={18} /> Temizle
             </button>
           </div>
@@ -155,7 +156,7 @@ export function ReturnPanel({ active }: { active: boolean }) {
 
         <div>
           <h2 className="section-title mb-3">Bu oturumda iade alınanlar</h2>
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -178,11 +179,11 @@ export function ReturnPanel({ active }: { active: boolean }) {
                   <tr key={l.id}>
                     <td>
                       {l.book.name}
-                      <div className="text-[12px] text-muted font-mono">{l.book.barcode}</div>
+                      <div className="text-12 text-muted font-mono">{l.book.barcode}</div>
                     </td>
                     <td>
                       {l.studentFirstName} {l.studentLastName}
-                      <div className="text-[12px] text-muted">{l.studentSchoolNumber}</div>
+                      <div className="text-12 text-muted">{l.studentSchoolNumber}</div>
                     </td>
                     <td className="whitespace-nowrap">
                       <ShelfText shelf={l.book.shelfNumber} />
@@ -195,7 +196,7 @@ export function ReturnPanel({ active }: { active: boolean }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </div>
       </div>
 
@@ -210,7 +211,7 @@ export function ReturnPanel({ active }: { active: boolean }) {
             <button className="btn-secondary" onClick={closeModal} disabled={returning}>
               Vazgeç
             </button>
-            <button className="btn-primary min-w-[120px]" onClick={confirmReturn} disabled={returning}>
+            <button className="btn-primary min-w-[calc(120px*var(--genislik))]" onClick={confirmReturn} disabled={returning}>
               {returning ? <Loader2 size={16} className="animate-spin" /> : <ArrowDownToLine size={16} />}
               {returning ? 'İade alınıyor...' : 'İade Al'}
             </button>
@@ -228,7 +229,7 @@ function ReturnDetails({ loan, error }: { loan: Loan; error: string }) {
   const shelf = loan.book.shelfNumber;
   const late = loan.overdueDays > 0;
   return (
-    <div className="text-[14px]">
+    <div className="text-14">
       {error && (
         <div className="mb-3">
           <Notice kind="error">{error}</Notice>
@@ -242,15 +243,15 @@ function ReturnDetails({ loan, error }: { loan: Loan; error: string }) {
           <span className="font-mono">{loan.book.barcode}</span>
         </Row>
         <div className="mt-2 flex items-center justify-between gap-3 border border-ink rounded px-3 py-2">
-          <span className="text-[12px] font-semibold uppercase tracking-wide text-muted">Raf Numarası</span>
+          <span className="text-12 font-semibold uppercase tracking-wide text-muted">Raf Numarası</span>
           {shelf ? (
-            <span className="text-[24px] leading-tight font-bold font-mono break-all text-right">{shelf}</span>
+            <span className="text-24 leading-tight font-bold font-mono break-all text-right">{shelf}</span>
           ) : (
-            <span className="text-[15px] font-semibold">{SHELF_NONE_LABEL}</span>
+            <span className="text-15 font-semibold">{SHELF_NONE_LABEL}</span>
           )}
         </div>
         {loan.book.condition !== 'GOOD' && (
-          <p className="text-[12px] text-muted mt-1.5">
+          <p className="text-12 text-muted mt-1.5">
             Bu kitap "{CONDITION_LABEL[loan.book.condition]}" olarak işaretli. İade bu durumu değiştirmez.
           </p>
         )}
@@ -279,7 +280,7 @@ function ReturnDetails({ loan, error }: { loan: Loan; error: string }) {
 function Section({ title, first, children }: { title: string; first?: boolean; children: ReactNode }) {
   return (
     <section className={first ? 'pb-3' : 'border-t border-line py-3'}>
-      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted mb-1.5">{title}</h3>
+      <h3 className="text-12 font-semibold uppercase tracking-wide text-muted mb-1.5">{title}</h3>
       {children}
     </section>
   );
@@ -287,7 +288,7 @@ function Section({ title, first, children }: { title: string; first?: boolean; c
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] gap-3 py-0.5">
+    <div className="grid grid-cols-[minmax(0,calc(150px*var(--genislik)))_minmax(0,1fr)] gap-3 py-0.5">
       <span className="text-muted">{label}</span>
       <span className="break-words">{children}</span>
     </div>
@@ -301,17 +302,17 @@ function ShelfCallout({ loan, title }: { loan: Loan; title: string }) {
     <div className="border-2 border-ink rounded p-4 flex items-center gap-4" role="status" aria-live="polite">
       <Library size={36} className="shrink-0" />
       <div className="min-w-0">
-        <div className="text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</div>
+        <div className="text-13 font-semibold uppercase tracking-wide text-muted">{title}</div>
         {shelf ? (
-          <div className="text-[34px] leading-tight font-bold font-mono break-all">{shelf}</div>
+          <div className="text-34 leading-tight font-bold font-mono break-all">{shelf}</div>
         ) : (
-          <div className="text-[22px] leading-tight font-semibold">{SHELF_NONE_LABEL}</div>
+          <div className="text-22 leading-tight font-semibold">{SHELF_NONE_LABEL}</div>
         )}
-        <div className="text-[14px] truncate">
+        <div className="text-14 truncate">
           {loan.book.name} — <span className="font-mono">{loan.book.barcode}</span>
         </div>
         {loan.book.condition !== 'GOOD' && (
-          <div className="text-[13px] mt-1 text-muted">
+          <div className="text-13 mt-1 text-muted">
             Not: Bu kitap "{CONDITION_LABEL[loan.book.condition]}" olarak işaretli. Durumu Kitapları Görüntüle ekranından güncellenebilir.
           </div>
         )}

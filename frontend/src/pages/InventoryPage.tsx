@@ -7,6 +7,7 @@ import type { InventoryDetail, InventoryHistoryRow } from '../types';
 import { useShelves } from '../components/ShelfInput';
 import { EmptyRow, Notice, PageHeader, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 export const COUNT_STATUS_LABEL: Record<string, string> = { ACTIVE: 'Devam Ediyor', PAUSED: 'Duraklatıldı', COMPLETED: 'Tamamlandı' };
 
@@ -71,16 +72,16 @@ export default function InventoryPage() {
       {data && active && (
         <section className="border-2 border-ink rounded p-5 mb-8 flex flex-col md:flex-row md:items-center gap-4">
           <div className="flex-1">
-            <div className="text-[13px] font-semibold uppercase tracking-wide text-muted">Devam eden sayım</div>
-            <h2 className="text-[18px] font-semibold mt-1">
+            <div className="text-13 font-semibold uppercase tracking-wide text-muted">Devam eden sayım</div>
+            <h2 className="text-18 font-semibold mt-1">
               {active.scopeLabel} — {COUNT_STATUS_LABEL[active.status]}
             </h2>
-            <p className="text-[14px] text-muted mt-1">
+            <p className="text-14 text-muted mt-1">
               Başlangıç: {fmtDateTime(active.startedAt)} · Beklenen: {fmtNumber(active.expectedCount)} · Sayılan: {fmtNumber(active.counted)} · Henüz
               sayılmayan: {fmtNumber(active.missing)}
             </p>
           </div>
-          <Link to={`/kitap-sayimi/${active.id}`} className="btn-primary h-12 px-6 text-[15px]">
+          <Link to={`/kitap-sayimi/${active.id}`} className="btn-primary min-h-12 px-6 text-15">
             <Play size={18} /> {active.status === 'PAUSED' ? 'Sayıma Devam Et' : 'Sayım Ekranını Aç'}
           </Link>
         </section>
@@ -94,14 +95,14 @@ export default function InventoryPage() {
               <input type="radio" name="scope" className="mt-1 accent-primary" checked={scope === 'SHELF'} onChange={() => setScope('SHELF')} />
               <span>
                 <b className="block">Belirli Bir Rafı Say</b>
-                <span className="text-[13px] text-muted">Yalnızca seçilen rafa kayıtlı kitaplar beklenir. Başka raftan okutulan kitaplar "Yanlış Rafta" olarak gösterilir.</span>
+                <span className="text-13 text-muted">Yalnızca seçilen rafa kayıtlı kitaplar beklenir. Başka raftan okutulan kitaplar "Yanlış Rafta" olarak gösterilir.</span>
               </span>
             </label>
             <label className={`flex gap-3 items-start border rounded p-4 cursor-pointer ${scope === 'ALL' ? 'border-ink' : 'border-line'}`}>
               <input type="radio" name="scope" className="mt-1 accent-primary" checked={scope === 'ALL'} onChange={() => setScope('ALL')} />
               <span>
                 <b className="block">Tüm Kütüphaneyi Say</b>
-                <span className="text-[13px] text-muted">Kayıtlı bütün kitaplar beklenir. Okutma sırasında o an sayılan rafı seçebilirsiniz.</span>
+                <span className="text-13 text-muted">Kayıtlı bütün kitaplar beklenir. Okutma sırasında o an sayılan rafı seçebilirsiniz.</span>
               </span>
             </label>
           </div>
@@ -117,15 +118,15 @@ export default function InventoryPage() {
                 ))}
               </select>
               {loaded && shelves.length === 0 && (
-                <p className="text-[12px] text-muted mt-1">Henüz raf numarası girilmiş kitap yok. Raf numaralarını Kitapları Görüntüle ekranından girebilirsiniz.</p>
+                <p className="text-12 text-muted mt-1">Henüz raf numarası girilmiş kitap yok. Raf numaralarını Kitapları Görüntüle ekranından girebilirsiniz.</p>
               )}
             </div>
           )}
-          <p className="text-[13px] text-muted">
+          <p className="text-13 text-muted">
             Sayım başladığı andaki kitap listesi esas alınır. Ödünç verilmiş kitaplar bulunamayan kitap olarak sayılmaz. Sayım sonunda bulunamayan kitaplar
             otomatik olarak kayıp yapılmaz.
           </p>
-          <button className="btn-primary h-11 px-6" onClick={start} disabled={busy}>
+          <button className="btn-primary min-h-11 px-6" onClick={start} disabled={busy}>
             {busy ? <Loader2 size={18} className="animate-spin" /> : <ClipboardCheck size={18} />} Sayımı Başlat
           </button>
         </section>
@@ -134,7 +135,7 @@ export default function InventoryPage() {
       {data && (
         <>
           <h2 className="section-title mb-3">Sayım geçmişi</h2>
-          <div className="table-wrap">
+          <TableWrap>
             <table className="table">
               <thead>
                 <tr>
@@ -172,7 +173,7 @@ export default function InventoryPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </>
       )}
     </div>

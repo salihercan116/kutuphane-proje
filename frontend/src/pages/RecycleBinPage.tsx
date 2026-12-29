@@ -6,6 +6,7 @@ import type { Paged, RecycledBook } from '../types';
 import { ConfirmDialog, Modal } from '../components/Modal';
 import { BookStatusBadge, EmptyRow, Notice, PageHeader, Pagination, ShelfText, Spinner } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { TableWrap } from '../components/TableWrap';
 
 type RestoreResult = { restored: number; failed: { id: number; name: string; barcode: string; reason: string }[]; message: string };
 
@@ -140,14 +141,14 @@ export default function RecycleBinPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 md:grid-cols-[minmax(260px,520px)_auto] gap-3 items-end">
+      <div className="filters">
         <div>
           <label className="label" htmlFor="rq">Ara</label>
           <div className="relative">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
               id="rq"
-              className="input pl-10"
+              className="input input-icon"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Kitap adı, yazar, barkod veya raf"
@@ -155,14 +156,14 @@ export default function RecycleBinPage() {
             />
           </div>
         </div>
-        <div className="text-[14px] h-10 flex items-center">
+        <div className="text-14 h-10 flex items-center">
           Kutudaki kitap: <b className="ml-1">{data ? fmtNumber(data.total) : '—'}</b>
         </div>
       </div>
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-4 p-3 border border-line rounded bg-subtle">
-          <div className="text-[14px] font-semibold mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
+          <div className="text-14 font-semibold mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
           <button className="btn-primary" onClick={() => setRestoreTargets([...selected.values()])}>
             <RotateCcw size={16} /> Seçilenleri Geri Yükle
           </button>
@@ -189,7 +190,7 @@ export default function RecycleBinPage() {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <thead>
             <tr>
@@ -246,7 +247,7 @@ export default function RecycleBinPage() {
                 <td className="font-mono whitespace-nowrap">
                   {b.barcode}
                   {b.barcodeConflict && (
-                    <div className="text-[12px] text-warn font-sans" title="Bu barkod şu anda aktif bir kitaba kayıtlı">
+                    <div className="text-12 text-warn font-sans" title="Bu barkod şu anda aktif bir kitaba kayıtlı">
                       Barkod başka kitapta
                     </div>
                   )}
@@ -280,10 +281,10 @@ export default function RecycleBinPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {data && <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />}
 
-      <p className="text-[13px] text-muted mt-4">
+      <p className="text-13 text-muted mt-4">
         Kitaplar Geri Dönüşüm Kutusunda süresiz olarak tutulur; otomatik olarak kalıcı silinmez. Ödünç, sayım veya durum geçmişi olan kitaplar kalıcı
         olarak silinemez.
       </p>
@@ -340,7 +341,7 @@ export default function RecycleBinPage() {
         }
       >
         {purge && (
-          <div className="text-[14px] leading-relaxed space-y-3">
+          <div className="text-14 leading-relaxed space-y-3">
             <p>
               <b>{purge.name}</b> ({purge.author}) — <span className="font-mono">{purge.barcode}</span>
             </p>

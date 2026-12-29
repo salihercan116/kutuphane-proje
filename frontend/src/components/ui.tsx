@@ -6,11 +6,11 @@ import { fmtNumber } from '../services/format';
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
     <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 pb-5 mb-6 border-b border-line">
-      <div>
+      <div className="min-w-0 flex-1">
         <h1 className="page-title">{title}</h1>
-        {description && <p className="text-muted mt-1 text-[14px]">{description}</p>}
+        {description && <p className="text-muted mt-1 text-14">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 md:shrink-0 md:max-w-[60%] md:justify-end">{actions}</div>}
     </div>
   );
 }
@@ -44,7 +44,7 @@ const STATUS_STYLE: Record<DisplayStatus, [string, string]> = {
 export function StatusPill({ status, label }: { status: DisplayStatus; label?: string }) {
   const [cls, dot] = STATUS_STYLE[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12.5px] font-medium whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-12.5 font-medium whitespace-nowrap ${cls}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${dot}`} /> {label ?? STATUS_LABEL[status]}
     </span>
   );
@@ -78,7 +78,7 @@ export function CategoryText({ book: { category, type } }: { book: Pick<Book, 'c
   return (
     <>
       <div>{category.name}</div>
-      {type && <div className="text-[12.5px] text-muted">{type.name}</div>}
+      {type && <div className="text-12.5 text-muted">{type.name}</div>}
     </>
   );
 }
@@ -86,18 +86,18 @@ export function CategoryText({ book: { category, type } }: { book: Pick<Book, 'c
 export function LoanStatusBadge({ status, days }: { status: LoanDisplayStatus; days?: number }) {
   if (status === 'RETURNED')
     return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
+      <span className="inline-flex items-center gap-1.5 text-13 font-medium text-success">
         <span className="w-2 h-2 rounded-full bg-success" /> İade Edildi
       </span>
     );
   if (status === 'OVERDUE')
     return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-danger whitespace-nowrap">
+      <span className="inline-flex items-center gap-1.5 text-13 font-semibold text-danger whitespace-nowrap">
         <span className="w-2 h-2 rounded-full bg-danger" /> İade Süresi Geçti{days ? ` (${days} gün)` : ''}
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+    <span className="inline-flex items-center gap-1.5 text-13 font-medium text-ink">
       <span className="w-2 h-2 rounded-full bg-ink" /> Öğrencide
     </span>
   );
@@ -121,7 +121,7 @@ export function Pagination({
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 text-[13px] text-muted">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 text-13 text-muted">
       <div className="flex items-center gap-2">
         <span>Sayfa başına</span>
         <select className="input h-8 w-20 py-0" value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))} aria-label="Sayfa başına kayıt">
@@ -152,7 +152,7 @@ export function Pagination({
 
 export function Spinner({ label = 'Yükleniyor...' }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-muted text-[14px] py-6 justify-center">
+    <div className="flex items-center gap-2 text-muted text-14 py-6 justify-center">
       <Loader2 size={18} className="animate-spin" /> {label}
     </div>
   );
@@ -187,7 +187,7 @@ export function Field({
         {label} {optional ? <span className="text-muted font-normal">(isteğe bağlı)</span> : <span className="text-danger">*</span>}
       </label>
       {children}
-      {hint && <p className="text-[12px] text-muted mt-1">{hint}</p>}
+      {hint && <p className="text-12 text-muted mt-1">{hint}</p>}
     </div>
   );
 }
@@ -197,7 +197,7 @@ export function InfoGridInline({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="border border-line rounded divide-y divide-line">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex gap-4 px-3 py-2 text-[14px]">
+        <div key={k} className="flex gap-4 px-3 py-2 text-14">
           <dt className="w-36 shrink-0 text-muted">{k}</dt>
           <dd className="font-medium break-words min-w-0">{v}</dd>
         </div>
@@ -213,5 +213,5 @@ export function Notice({ kind, children }: { kind: 'success' | 'error' | 'warnin
     warning: 'border-warn/50 bg-warn-soft text-warn',
     info: 'border-line bg-subtle text-ink',
   }[kind];
-  return <div className={`border rounded px-4 py-3 text-[14px] ${cls}`}>{children}</div>;
+  return <div className={`border rounded px-4 py-3 text-14 ${cls}`}>{children}</div>;
 }
