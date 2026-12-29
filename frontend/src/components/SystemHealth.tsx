@@ -53,7 +53,7 @@ function InfoGrid({ info }: { info: SystemInfo }) {
     ['Veri Klasörü', info.dataDir],
   ];
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 sm:gap-y-1.5 text-14 border border-line rounded p-4 bg-card" id="sistem-bilgileri">
+    <dl className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 sm:gap-y-1.5 text-13.5 border border-line rounded p-4 bg-card" id="sistem-bilgileri">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-muted">{k}</dt>
@@ -72,7 +72,7 @@ function ResultRow({ def, state, result }: { def: HealthCheckDef; state: RowStat
     <li className="py-3 border-b border-line last:border-b-0" data-kontrol={def.id}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0 flex-1">
-          <div className="font-medium text-14">{def.title}</div>
+          <div className="font-medium text-13.5">{def.title}</div>
           {result && <div className="text-13 text-muted mt-0.5 break-words">{result.description}</div>}
         </div>
         <HealthIndicator state={state} />

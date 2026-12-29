@@ -220,7 +220,7 @@ export default function ShelvesPage() {
               ))}
               <NoShelfCard counts={data.none} />
               {items.length === 0 && (
-                <p className="text-muted text-14 sm:col-span-2 py-6">{data.items.length ? 'Aramaya uyan raf bulunamadı.' : 'Henüz raf oluşturulmadı.'}</p>
+                <p className="text-muted text-13.5 sm:col-span-2 py-6">{data.items.length ? 'Aramaya uyan raf bulunamadı.' : 'Henüz raf oluşturulmadı.'}</p>
               )}
             </div>
           ) : (

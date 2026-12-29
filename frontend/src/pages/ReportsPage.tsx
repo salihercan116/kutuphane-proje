@@ -61,7 +61,7 @@ export default function ReportsPage() {
         <section className="border border-ink rounded p-5 mb-8 flex flex-col md:flex-row md:items-center gap-4">
           <div className="flex-1">
             <h2 className="text-17 font-semibold">{meb.title}</h2>
-            <p className="text-muted mt-1 text-14">
+            <p className="text-muted mt-1 text-13.5">
               Milli Eğitim Müdürlüğü tarafından talep edilen kitap listesi. Sütunlar: Sıra No, Kitap Adı, Yazar Adı, Kitap Barkod Kodu.
               <b className="text-ink"> Öğrenci bilgisi içermez.</b>
             </p>
@@ -212,7 +212,7 @@ function SchoolYearSection() {
     <section className="border border-line rounded p-5 mb-8">
       <div className="mb-4">
         <h2 className="text-17 font-semibold">Eğitim Öğretim Yılı Raporu</h2>
-        <p className="text-muted mt-1 text-14">
+        <p className="text-muted mt-1 text-13.5">
           Kütüphane Faaliyet Raporu: seçilen dönemin ödünç, iade, kitap ekleme, sayım ve durum istatistikleri geçmiş kayıtlardan hesaplanır.
           <b className="text-ink"> Öğrenci kişisel bilgisi içermez.</b>
           {opts && (

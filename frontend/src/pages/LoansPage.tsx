@@ -100,7 +100,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`px-4 h-10 -mb-px border-b-2 text-14 ${active ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}
+              className={`px-4 h-10 -mb-px border-b-2 text-13.5 ${active ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}
             >
               {f.label}
               {count !== undefined && (
@@ -154,7 +154,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <FilterX size={16} /> Filtreleri Temizle
           </button>
           {data && (
-            <span className="text-14">
+            <span className="text-13.5">
               Bulunan: <b>{fmtNumber(data.total)}</b> kayıt
             </span>
           )}
@@ -542,7 +542,7 @@ function EditLoanModal({ loan, onClose, onSaved }: { loan: Loan; onClose: () => 
       }
     >
       <div className="space-y-4">
-        <div className="text-14 text-muted">
+        <div className="text-13.5 text-muted">
           {loan.book.name} · <span className="font-mono">{loan.book.barcode}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

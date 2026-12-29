@@ -76,7 +76,7 @@ export default function InventoryPage() {
             <h2 className="text-18 font-semibold mt-1">
               {active.scopeLabel} — {COUNT_STATUS_LABEL[active.status]}
             </h2>
-            <p className="text-14 text-muted mt-1">
+            <p className="text-13.5 text-muted mt-1">
               Başlangıç: {fmtDateTime(active.startedAt)} · Beklenen: {fmtNumber(active.expectedCount)} · Sayılan: {fmtNumber(active.counted)} · Henüz
               sayılmayan: {fmtNumber(active.missing)}
             </p>

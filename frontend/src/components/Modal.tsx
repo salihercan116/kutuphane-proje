@@ -98,7 +98,7 @@ export function ConfirmDialog({ open, title, message, confirmText, danger, busy,
         </>
       }
     >
-      <div className="text-14 leading-relaxed">{message}</div>
+      <div className="text-13.5 leading-relaxed">{message}</div>
     </Modal>
   );
 }
@@ -110,7 +110,7 @@ export function InfoGrid({ rows }: { rows: [string, ReactNode][] }) {
       {rows.map(([k, v], i) => (
         <div key={k} className={`contents`}>
           <dt className={`px-3 py-2 bg-subtle text-13 font-semibold ${i ? 'border-t border-line' : ''}`}>{k}</dt>
-          <dd className={`px-3 py-2 text-14 break-words ${i ? 'sm:border-t border-line' : ''}`}>{v}</dd>
+          <dd className={`px-3 py-2 text-13.5 break-words ${i ? 'sm:border-t border-line' : ''}`}>{v}</dd>
         </div>
       ))}
     </dl>

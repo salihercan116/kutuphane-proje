@@ -57,7 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div key={t.id} role="status" className={`flex items-start gap-3 bg-card border rounded px-4 py-3 shadow-pop ${cls}`}>
               <Icon size={18} className="mt-0.5 shrink-0" />
-              <div className="flex-1 text-14 text-ink leading-snug">{t.message}</div>
+              <div className="flex-1 text-13.5 text-ink leading-snug">{t.message}</div>
               <button onClick={() => remove(t.id)} className="text-muted hover:text-ink" aria-label="Kapat">
                 <X size={16} />
               </button>

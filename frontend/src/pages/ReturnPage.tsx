@@ -113,7 +113,7 @@ export function ReturnPanel({ active }: { active: boolean }) {
 
   return (
     <div>
-      <p className="text-muted text-14 mb-5">
+      <p className="text-muted text-13.5 mb-5">
         İade edilen kitabın barkodunu yazın veya okutun. Bilgileri onay penceresinde kontrol edip iade işlemini tamamlayın.
       </p>
 
@@ -229,7 +229,7 @@ function ReturnDetails({ loan, error }: { loan: Loan; error: string }) {
   const shelf = loan.book.shelfNumber;
   const late = loan.overdueDays > 0;
   return (
-    <div className="text-14">
+    <div className="text-13.5">
       {error && (
         <div className="mb-3">
           <Notice kind="error">{error}</Notice>
@@ -308,7 +308,7 @@ function ShelfCallout({ loan, title }: { loan: Loan; title: string }) {
         ) : (
           <div className="text-22 leading-tight font-semibold">{SHELF_NONE_LABEL}</div>
         )}
-        <div className="text-14 truncate">
+        <div className="text-13.5 truncate">
           {loan.book.name} — <span className="font-mono">{loan.book.barcode}</span>
         </div>
         {loan.book.condition !== 'GOOD' && (

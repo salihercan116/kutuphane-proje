@@ -314,7 +314,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       {canAdd && <BookImportPanel onImported={refreshAll} />}
 
       {/* Özet ve filtreler */}
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-4 text-14">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-4 text-13.5">
         <span>
           Toplam Kitap: <b className="text-16">{data ? fmtNumber(data.summary.all) : '—'}</b>
         </span>
@@ -395,7 +395,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               <FilterX size={16} /> Filtreleri Temizle
             </button>
           )}
-          <span className="text-14" aria-live="polite">
+          <span className="text-13.5" aria-live="polite">
             {loading && data ? (
               <span className="text-muted">Aranıyor...</span>
             ) : (
@@ -477,7 +477,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       {/* Toplu raf güncelleme çubuğu */}
       {selected.size > 0 && (
         <div className="flex flex-wrap items-end gap-3 mb-4 p-3 border border-line rounded bg-subtle">
-          <div className="text-14 font-semibold self-center mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
+          <div className="text-13.5 font-semibold self-center mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
           <div className="w-52">
             <label className="label" htmlFor="bulk-shelf">Yeni raf numarası</label>
             <ShelfInput id="bulk-shelf" value={bulkShelf} onChange={setBulkShelf} shelves={shelves} placeholder="Boş = Raf Belirtilmemiş" />
@@ -708,7 +708,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       <Modal open={!!history} title="Kitap Geçmişi" onClose={() => setHistory(null)} width="xl" footer={<button className="btn-secondary" onClick={() => setHistory(null)}>Kapat</button>}>
         {history && (
           <div className="space-y-4">
-            <div className="text-14 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-13.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <b>{history.book.name}</b> — {history.book.author} · <span className="font-mono">{history.book.barcode}</span> · Raf:{' '}
               <ShelfText shelf={history.book.shelfNumber} />
               <BookStatusBadge status={history.book.status} condition={history.book.condition} />

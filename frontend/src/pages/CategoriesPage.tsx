@@ -78,7 +78,7 @@ export default function CategoriesPage() {
                 <input id="kategori-ara" className="input input-icon" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
               </div>
             </div>
-            <Link className="text-14 underline" to={`/kitaplar${qs({ kategori: CATEGORY_NONE })}`}>
+            <Link className="text-13.5 underline" to={`/kitaplar${qs({ kategori: CATEGORY_NONE })}`}>
               {CATEGORY_NONE_LABEL}: {fmtNumber(data.none)} kitap
             </Link>
           </div>

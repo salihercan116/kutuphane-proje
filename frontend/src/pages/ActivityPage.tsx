@@ -147,7 +147,7 @@ export default function ActivityPage() {
         <button className="btn-secondary" onClick={clear} disabled={!anyFilter}>
           <FilterX size={16} /> Filtreleri Temizle
         </button>
-        <span className="text-14">
+        <span className="text-13.5">
           Bulunan: <b>{data ? fmtNumber(data.total) : '—'}</b> kayıt
         </span>
       </div>
@@ -207,7 +207,7 @@ export default function ActivityPage() {
 
       <Modal open={!!detail} title="İşlem Ayrıntıları" onClose={() => setDetail(null)} width="lg" footer={<button className="btn-secondary" onClick={() => setDetail(null)}>Kapat</button>}>
         {detail && (
-          <div className="space-y-4 text-14">
+          <div className="space-y-4 text-13.5">
             <dl className="grid grid-cols-[calc(140px*var(--genislik))_1fr] gap-y-1.5">
               <dt className="text-muted">İşlem Türü</dt>
               <dd className="font-medium">{detail.actionLabel}</dd>

@@ -107,7 +107,7 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
   const tableCls = print ? 'print-table' : 'table';
   const wrap = (t: JSX.Element) => (print ? t : <TableWrap>{t}</TableWrap>);
   if (!r.available) {
-    return <p className={print ? '' : 'text-14'}>{r.unavailableReason}</p>;
+    return <p className={print ? '' : 'text-13.5'}>{r.unavailableReason}</p>;
   }
   return (
     <div className="space-y-6">
@@ -123,7 +123,7 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
           ))}
         </div>
         {r.busiestMonths.length > 0 && (
-          <p className={print ? 'mt-2 text-[9.5pt]' : 'mt-3 text-14'}>
+          <p className={print ? 'mt-2 text-[9.5pt]' : 'mt-3 text-13.5'}>
             <b>En yoğun aylar:</b> {r.busiestMonths.map((m) => `${m.label} (${m.loans} ödünç)`).join(', ')}
           </p>
         )}

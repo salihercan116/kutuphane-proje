@@ -184,14 +184,14 @@ function UpdateModal({ status, onStatus, onClose }: { status: UpdateStatus; onSt
         </dl>
         <div>
           <h3 className="section-title mb-2">Yenilikler</h3>
-          <div className="border border-line rounded bg-subtle px-4 py-3 text-14 whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
+          <div className="border border-line rounded bg-subtle px-4 py-3 text-13.5 whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
             {plainNotes(release.notes) || 'Bu sürüm için açıklama yazılmamış.'}
           </div>
         </div>
 
         {busy ? (
           <div role="status" aria-live="polite" className="space-y-2">
-            <div className="flex items-start gap-2 text-14">
+            <div className="flex items-start gap-2 text-13.5">
               <Loader2 size={17} className="animate-spin shrink-0 mt-0.5" /> {progressText}
             </div>
             {job.phase === 'downloading' && !restarting && (

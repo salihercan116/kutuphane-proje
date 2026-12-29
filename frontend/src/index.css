@@ -90,7 +90,7 @@
   }
   body {
     @apply bg-page text-ink font-sans antialiased;
-    font-size: calc(14px * var(--yazi));
+    font-size: calc(13.5px * var(--yazi));
   }
   h1,
   h2,
@@ -134,7 +134,7 @@
 
 @layer components {
   .input {
-    @apply block w-full h-10 rounded border border-line bg-field px-3 text-14 text-ink placeholder:text-muted/70
+    @apply block w-full h-10 rounded border border-line bg-field px-3 text-13.5 text-ink placeholder:text-muted/70
       focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-subtle disabled:text-muted;
   }
   /* Edge/Windows'un kendi şifre gösterme düğmesi gizlenir; yerine PasswordInput'taki göz simgesi kullanılır */
@@ -153,7 +153,7 @@
     @apply block text-13 font-semibold text-ink mb-1.5;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 min-h-10 max-w-full px-4 py-1 rounded text-14 leading-tight font-medium border
+    @apply inline-flex items-center justify-center gap-2 min-h-10 max-w-full px-4 py-1 rounded text-13.5 leading-tight font-medium border
       select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ink
       focus-visible:ring-offset-page disabled:opacity-50 disabled:cursor-not-allowed;
   }
@@ -174,7 +174,7 @@
   }
   .file-input {
     @apply block max-w-full text-13 text-ink file:mr-3 file:h-10 file:px-4 file:rounded file:border file:border-line
-      file:bg-card file:text-ink file:text-14 file:font-medium file:cursor-pointer hover:file:bg-subtle;
+      file:bg-card file:text-ink file:text-13.5 file:font-medium file:cursor-pointer hover:file:bg-subtle;
   }
   .checkbox {
     @apply accent-primary shrink-0;

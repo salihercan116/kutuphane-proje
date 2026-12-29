@@ -238,7 +238,7 @@ function StaffFormModal({ staff, onClose, onSaved }: { staff: Staff | null; onCl
                   checked={permissions[p.key]}
                   onChange={(e) => setPermissions((m) => ({ ...m, [p.key]: e.target.checked }))}
                 />
-                <span className="text-14">
+                <span className="text-13.5">
                   <span className="font-medium">{p.label}</span>
                   <span className="block text-13 text-muted">{p.hint}</span>
                 </span>

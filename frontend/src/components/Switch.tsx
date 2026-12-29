@@ -14,7 +14,7 @@ export function Switch({ checked, onChange, label, children }: { checked: boolea
       >
         <span className={`inline-block h-4 w-4 rounded-full transition-transform ${checked ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted'}`} />
       </button>
-      <span className="text-14 font-medium flex items-center gap-1.5">{children}</span>
+      <span className="text-13.5 font-medium flex items-center gap-1.5">{children}</span>
     </label>
   );
 }

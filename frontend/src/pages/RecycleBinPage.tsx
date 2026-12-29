@@ -156,14 +156,14 @@ export default function RecycleBinPage() {
             />
           </div>
         </div>
-        <div className="text-14 h-10 flex items-center">
+        <div className="text-13.5 h-10 flex items-center">
           Kutudaki kitap: <b className="ml-1">{data ? fmtNumber(data.total) : '—'}</b>
         </div>
       </div>
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-4 p-3 border border-line rounded bg-subtle">
-          <div className="text-14 font-semibold mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
+          <div className="text-13.5 font-semibold mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
           <button className="btn-primary" onClick={() => setRestoreTargets([...selected.values()])}>
             <RotateCcw size={16} /> Seçilenleri Geri Yükle
           </button>
@@ -341,7 +341,7 @@ export default function RecycleBinPage() {
         }
       >
         {purge && (
-          <div className="text-14 leading-relaxed space-y-3">
+          <div className="text-13.5 leading-relaxed space-y-3">
             <p>
               <b>{purge.name}</b> ({purge.author}) — <span className="font-mono">{purge.barcode}</span>
             </p>

@@ -43,7 +43,7 @@ export default function LoginPage() {
         <div className="px-8 pt-8 pb-6 text-center border-b border-line">
           <AppLogo src={info?.schoolLogo} className="mx-auto h-24 w-24 mb-4" alt="Uygulama logosu" />
           <div className="text-17 font-semibold">{info?.schoolName || 'Okul Adı'}</div>
-          <div className="text-14 text-muted mt-1">Kütüphane Yönetim Sistemi</div>
+          <div className="text-13.5 text-muted mt-1">Kütüphane Yönetim Sistemi</div>
         </div>
 
         <form onSubmit={submit} className="px-8 py-7 space-y-4" noValidate>

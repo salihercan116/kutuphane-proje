@@ -28,7 +28,7 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
           to={to}
           aria-current={active ? 'page' : undefined}
           className={`inline-flex items-center gap-2 min-h-10 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-            many ? 'px-2 py-1 text-13 leading-tight min-w-0' : 'px-4 text-14'
+            many ? 'px-2 py-1 text-13 leading-tight min-w-0' : 'px-4 text-13.5'
           } ${
             active ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
           }`}

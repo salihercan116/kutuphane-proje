@@ -190,7 +190,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
 
   return (
     <div>
-      <p className="text-muted text-14 mb-5">
+      <p className="text-muted text-13.5 mb-5">
         Öğrenci bilgilerini bir kez yazın, verilecek kitapların barkodlarını art arda okutun.{loanDays ? ` İade süresi: ${loanDays} gün.` : ''}
       </p>
 
@@ -285,7 +285,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
             </TableWrap>
           </section>
 
-          <section className="border border-line rounded p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-14" aria-label="İşlem özeti">
+          <section className="border border-line rounded p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-13.5" aria-label="İşlem özeti">
             <div className="min-w-0">
               <div className="text-12 text-muted">Öğrenci</div>
               <div className="font-semibold break-words">{student || '—'}</div>
@@ -337,7 +337,7 @@ export function LoanCreatePanel({ active }: { active: boolean }) {
               </ul>
             </div>
           ) : (
-            <p className="text-muted text-14">Bu oturumda henüz kitap verilmedi.</p>
+            <p className="text-muted text-13.5">Bu oturumda henüz kitap verilmedi.</p>
           )}
         </div>
       </div>

@@ -81,7 +81,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
   return (
     <section className="border border-line rounded mb-6">
       <button className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-subtle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="flex items-center gap-2 font-semibold text-14">
+        <span className="flex items-center gap-2 font-semibold text-13.5">
           <FileUp size={18} /> Excel ile Toplu Kitap Ekleme
         </span>
         {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -126,7 +126,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
 
           {preview && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-14">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-13.5">
                 <span>
                   Toplam satır: <b>{fmtNumber(preview.summary.total)}</b>
                 </span>

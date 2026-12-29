@@ -74,7 +74,7 @@ function NavEntry({ item: { to, label, icon: Icon }, nested = false }: { item: N
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-3 rounded leading-tight py-0.5 ${nested ? 'menu-satir-alt text-13.5' : 'menu-satir text-14'} ${
+        `flex items-center gap-3 px-3 rounded leading-tight py-0.5 ${nested ? 'menu-satir-alt text-13' : 'menu-satir text-13.5'} ${
           isActive ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
         }`
       }
@@ -103,7 +103,7 @@ function NavSection({ group: { label, icon: Icon, children } }: { group: NavGrou
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={listId}
-        className={`w-full flex items-center gap-3 menu-satir px-3 rounded text-14 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
+        className={`w-full flex items-center gap-3 menu-satir px-3 rounded text-13.5 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
       >
         <Icon size={18} strokeWidth={1.9} className="shrink-0" />
         <span className="flex-1 truncate text-left">{label}</span>
@@ -166,7 +166,7 @@ export function MainLayout() {
       <div className="h-16 flex items-center gap-3 px-5 border-b border-line">
         <AppLogo src={info?.schoolLogo} className="w-10 h-10" alt="Uygulama logosu" />
         <div className="leading-tight min-w-0">
-          <div className="text-14 font-semibold truncate">Kütüphane</div>
+          <div className="text-13.5 font-semibold truncate">Kütüphane</div>
           <div className="text-12 text-muted truncate">Yönetim Sistemi</div>
         </div>
       </div>
@@ -177,14 +177,14 @@ export function MainLayout() {
         <li className="pt-2 mt-2 border-t border-line">
           <button
             onClick={() => setConfirmLogout(true)}
-            className="w-full flex items-center gap-3 menu-satir px-3 rounded text-14 text-ink hover:bg-card"
+            className="w-full flex items-center gap-3 menu-satir px-3 rounded text-13.5 text-ink hover:bg-card"
           >
             <LogOut size={18} strokeWidth={1.9} />
             Çıkış Yap
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.4</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.5</div>
     </nav>
   );
 

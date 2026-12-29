@@ -160,14 +160,14 @@ export default function BookCreatePage() {
           {check?.kind === 'free' && <Notice kind="success">"{check.barcode}" barkodu kullanılabilir. Kaydetmek için "Kitabı Kaydet" butonuna basın.</Notice>}
           {error && <Notice kind="error">{error}</Notice>}
 
-          <label className="flex items-start gap-2.5 text-14 cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-13.5 cursor-pointer select-none">
             <input type="checkbox" className="checkbox mt-0.5" checked={series} onChange={(e) => setSeries(e.target.checked)} />
             <span>
               <b>Seri kayıt</b> — Kaydettikten sonra kitap adı, yazar adı, kategori ve tür korunur, yalnızca barkod temizlenir. Aynı kitabın birden fazla nüshasını
               hızlıca kaydetmek için kullanın.
             </span>
           </label>
-          <label className="flex items-start gap-2.5 text-14 cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-13.5 cursor-pointer select-none">
             <input type="checkbox" className="checkbox mt-0.5" checked={keepShelf} onChange={(e) => setKeepShelf(e.target.checked)} />
             <span>
               <b>Son raf numarasını koru</b> — Kaydettikten sonra raf numarası temizlenmez. Aynı rafa ait kitapları art arda kaydederken kullanın.

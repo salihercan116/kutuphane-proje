@@ -197,7 +197,7 @@ export default function InventoryCountPage() {
         <section className="border-2 border-ink rounded p-5 my-6 flex flex-col md:flex-row md:items-center gap-4">
           <div className="flex-1">
             <h2 className="text-17 font-semibold">Sayım duraklatıldı</h2>
-            <p className="text-14 text-muted mt-1">
+            <p className="text-13.5 text-muted mt-1">
               Okutulan kitapların tamamı kaydedildi{count.pausedAt ? ` (${fmtDateTime(count.pausedAt)})` : ''}. Kaldığınız yerden devam edebilirsiniz.
             </p>
           </div>
@@ -220,7 +220,7 @@ export default function InventoryCountPage() {
                 </div>
               </div>
             ) : (
-              <div className="text-14">
+              <div className="text-13.5">
                 Sayılan raf: <ShelfText shelf={count.shelfNumber} className="text-16" />
               </div>
             )}

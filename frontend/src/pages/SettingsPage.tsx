@@ -509,7 +509,7 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <dl
                   id="yedek-durumu"
-                  className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(13rem*var(--genislik))),1fr))] gap-x-6 gap-y-3 text-14 border border-line rounded p-4 bg-card"
+                  className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(13rem*var(--genislik))),1fr))] gap-x-6 gap-y-3 text-13.5 border border-line rounded p-4 bg-card"
                 >
                   <BackupInfo label="Otomatik Yedekleme" testId="oto-yedek-durum" strong>
                     {status.running ? 'Yedek alınıyor...' : status.enabled ? 'Açık' : 'Kapalı'}

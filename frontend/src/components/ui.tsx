@@ -8,7 +8,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
     <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 pb-5 mb-6 border-b border-line">
       <div className="min-w-0 flex-1">
         <h1 className="page-title">{title}</h1>
-        {description && <p className="text-muted mt-1 text-14">{description}</p>}
+        {description && <p className="text-muted mt-1 text-13.5">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 md:shrink-0 md:max-w-[60%] md:justify-end">{actions}</div>}
     </div>
@@ -152,7 +152,7 @@ export function Pagination({
 
 export function Spinner({ label = 'Yükleniyor...' }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-muted text-14 py-6 justify-center">
+    <div className="flex items-center gap-2 text-muted text-13.5 py-6 justify-center">
       <Loader2 size={18} className="animate-spin" /> {label}
     </div>
   );
@@ -197,7 +197,7 @@ export function InfoGridInline({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="border border-line rounded divide-y divide-line">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex gap-4 px-3 py-2 text-14">
+        <div key={k} className="flex gap-4 px-3 py-2 text-13.5">
           <dt className="w-36 shrink-0 text-muted">{k}</dt>
           <dd className="font-medium break-words min-w-0">{v}</dd>
         </div>
@@ -213,5 +213,5 @@ export function Notice({ kind, children }: { kind: 'success' | 'error' | 'warnin
     warning: 'border-warn/50 bg-warn-soft text-warn',
     info: 'border-line bg-subtle text-ink',
   }[kind];
-  return <div className={`border rounded px-4 py-3 text-14 ${cls}`}>{children}</div>;
+  return <div className={`border rounded px-4 py-3 text-13.5 ${cls}`}>{children}</div>;
 }
