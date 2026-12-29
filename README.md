@@ -51,7 +51,7 @@ Uygulamada **öğrenci yönetim modülü bulunmaz**. Öğrenci bilgileri yalnız
 
 ## Arayüz ölçeği (yazı ve simge boyutu)
 
-Bütün yazı, simge, düğme ve alan boyutları tek dosyadan yönetilir: `frontend/olcek.config.js`. `OLCEK` bilgisayar ekranı, `OLCEK_KUCUK` telefon gibi dar ekranlar içindir; `yazi: 2` yazı ve simgelerin 1.6 sürümüne göre iki kat olduğunu belirtir. Değeri değiştirdikten sonra `scripts\derle.bat` ile yeniden derleyin.
+Bütün yazı, simge, düğme ve alan boyutları tek dosyadan yönetilir: `frontend/olcek.config.js`. `OLCEK = 1.15` satırı her şeyin özgün boyuta göre %15 büyük olduğunu belirtir (önerilen aralık 1.15 – 1.25). Değeri değiştirdikten sonra `scripts\derle.bat` ile yeniden derleyin.
 
 - Sayfalarda sabit piksel yerine ölçekli sınıflar kullanın: `text-14` (14 px × oran), `min-h-10`, `w-56`; özel ölçü gerekiyorsa `calc(200px*var(--genislik))`.
 - Tabloları `TableWrap` içine koyun: ekrana sığmayan tablo yatay kaydırma yerine kendiliğinden kart görünümüne geçer.

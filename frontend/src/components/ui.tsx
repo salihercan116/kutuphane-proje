@@ -45,7 +45,7 @@ export function StatusPill({ status, label }: { status: DisplayStatus; label?: s
   const [cls, dot] = STATUS_STYLE[status];
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-12.5 font-medium whitespace-nowrap ${cls}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} /> {label ?? STATUS_LABEL[status]}
+      <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${dot}`} /> {label ?? STATUS_LABEL[status]}
     </span>
   );
 }
@@ -87,18 +87,18 @@ export function LoanStatusBadge({ status, days }: { status: LoanDisplayStatus; d
   if (status === 'RETURNED')
     return (
       <span className="inline-flex items-center gap-1.5 text-13 font-medium text-success">
-        <span className="w-2 h-2 rounded-full bg-success" /> İade Edildi
+        <span className="shrink-0 w-2 h-2 rounded-full bg-success" /> İade Edildi
       </span>
     );
   if (status === 'OVERDUE')
     return (
       <span className="inline-flex items-center gap-1.5 text-13 font-semibold text-danger whitespace-nowrap">
-        <span className="w-2 h-2 rounded-full bg-danger" /> İade Süresi Geçti{days ? ` (${days} gün)` : ''}
+        <span className="shrink-0 w-2 h-2 rounded-full bg-danger" /> İade Süresi Geçti{days ? ` (${days} gün)` : ''}
       </span>
     );
   return (
     <span className="inline-flex items-center gap-1.5 text-13 font-medium text-ink">
-      <span className="w-2 h-2 rounded-full bg-ink" /> Öğrencide
+      <span className="shrink-0 w-2 h-2 rounded-full bg-ink" /> Öğrencide
     </span>
   );
 }

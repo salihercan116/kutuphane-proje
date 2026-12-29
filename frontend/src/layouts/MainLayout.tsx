@@ -109,7 +109,7 @@ function NavSection({ group: { label, icon: Icon, children } }: { group: NavGrou
         <span className="flex-1 truncate text-left">{label}</span>
         <ChevronDown size={16} className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
-      <ul id={listId} hidden={!expanded} className="mt-0.5 ml-3 pl-1 border-l border-line space-y-0.5">
+      <ul id={listId} hidden={!expanded} className="mt-0.5 ml-5 pl-2 border-l border-line space-y-0.5">
         {children.map((c) => (
           <li key={c.to}>
             <NavEntry item={c} nested />
@@ -184,7 +184,7 @@ export function MainLayout() {
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.1</div>
     </nav>
   );
 

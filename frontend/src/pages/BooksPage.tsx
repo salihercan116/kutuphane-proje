@@ -385,8 +385,6 @@ function BookList({ tabs }: { tabs: ReactNode }) {
             <option value="oldest">İlk eklenen</option>
           </select>
         </div>
-      </div>
-      <div className="filters">
         <div>
           <label className="label" htmlFor="category-filter">Kategori</label>
           <select
@@ -439,7 +437,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
           <label className="label" htmlFor="to">Kayıt Tarihi (bitiş)</label>
           <input id="to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} min={from || undefined} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
           <button className="btn-secondary" onClick={clearFilters} disabled={!anyFilter}>
             <FilterX size={16} /> Filtreleri Temizle
           </button>

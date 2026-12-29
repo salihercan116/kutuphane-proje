@@ -219,7 +219,27 @@
   .table tbody tr:hover {
     @apply bg-rowhover;
   }
-  /* Kart görünümü: ekrana sığmayan tabloda her satır, "Başlık değer" çiftlerinden oluşan bir kutu olur (TableWrap.tsx) */
+  /* Sıkı tablo: normal hâliyle sığmayan tablo önce bu görünümle denenir */
+  .table-wrap[data-dar] .table th,
+  .table-wrap[data-dar] .table td {
+    @apply px-1;
+  }
+  .table-wrap[data-dar] .table td,
+  .table-wrap[data-dar] .table td > span {
+    white-space: normal;
+  }
+  /* İki satıra bölünebilen düğme grubu: üç simge yan yana, yazılı düğme altta */
+  .table-wrap[data-dar] .table td > .actions-wrap {
+    flex-wrap: wrap;
+    min-width: calc(100px * var(--yazi));
+  }
+  .table-wrap[data-dar] .table .btn-sm {
+    @apply px-1.5;
+  }
+  .table-wrap[data-dar] .table .btn-sm > span {
+    display: none;
+  }
+  /* Kart görünümü: sıkı hâliyle de sığmayan tabloda her satır, "Başlık değer" çiftlerinden oluşan bir kutu olur (TableWrap.tsx) */
   .table-wrap[data-kart] .table,
   .table-wrap[data-kart] tbody {
     display: block;
@@ -281,7 +301,7 @@
   .filters {
     display: grid;
     @apply gap-3 mb-3 items-end;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(185px * var(--genislik))), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(150px * var(--genislik))), 1fr));
   }
   @screen sm {
     /* Arama kutusu en çok kullanılan alandır: iki sütun genişliğinde */

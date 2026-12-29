@@ -60,7 +60,7 @@ export function ShelfStats({ counts, compact }: { counts: ShelfCounts; compact?:
     ['Kayıp', counts.lost, 'text-danger'],
   ];
   return (
-    <dl className={`grid grid-cols-[repeat(auto-fit,minmax(calc(78px*var(--genislik)),1fr))] gap-1 text-center ${compact ? '' : 'border border-line rounded py-2'}`}>
+    <dl className={`grid grid-cols-[repeat(5,auto)] gap-1 text-center ${compact ? '' : 'border border-line rounded py-2'}`}>
       {cells.map(([k, v, cls]) => (
         <div key={k} className="min-w-0">
           <dt className="text-11 text-muted">{k}</dt>
@@ -158,7 +158,9 @@ export default function ShelvesPage() {
                 <option value="loaned_desc">Ödünçteki kitap (çoktan aza)</option>
               </select>
             </div>
-            <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+          </div>
+          <div className="mb-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-13 text-muted">
                 {fmtNumber(data.items.length)} raf · {fmtNumber(totalBooks)} kitap
               </span>

@@ -43,7 +43,7 @@ interface Stat {
 }
 
 function StatCard({ label, value, icon: Icon, tone, to, allowed = true }: Stat) {
-  const cls = `tone-card ${tone} flex items-center gap-2.5 rounded-md px-3 py-2 min-w-0`;
+  const cls = `tone-card ${tone} flex items-center gap-2 rounded-md px-2.5 py-2 min-w-0`;
   const content: ReactNode = (
     <>
       <span className="tone-icon shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md">
@@ -123,7 +123,7 @@ export default function DashboardPage() {
       {error && <div className="text-danger mb-4">{error}</div>}
 
       {/* İstatistikler: en fazla 4 haneli sayılar için kompakt, renkli kutular */}
-      <section aria-label="Kitap istatistikleri" className="grid grid-cols-2 min-[1440px]:grid-cols-4 gap-2.5">
+      <section aria-label="Kitap istatistikleri" className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
         {stats.map((st) => (
           <StatCard key={st.label} {...st} />
         ))}

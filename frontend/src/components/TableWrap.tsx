@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-/** Satırları bu kadar satır yüksekliğini aşan tablo, sığsa bile okunaksız daralmış sayılır */
-const MAX_LINES = 4;
+/** Kayıtların yarısından çoğu bu kadar satıra bölünüyorsa tablo sığsa bile okunaksız daralmış sayılır */
+const MAX_LINES = 6;
 
 /**
- * Tablo çerçevesi. Tablo genişliğe sığmazsa yatay kaydırma yerine kart görünümüne geçer:
- * her satır "Başlık: değer" çiftlerinden oluşan bir kutu olur (görünüm: index.css, data-kart).
+ * Tablo çerçevesi. Yatay kaydırma çıkmaması için sırayla denenir (görünüm: index.css):
+ *   1. normal tablo
+ *   2. data-dar: sıkı tablo (dar boşluk, yalnız simgeli düğmeler, alt satıra geçen etiketler)
+ *   3. data-kart: her satır "Başlık: değer" çiftlerinden oluşan bir kutu
  * Karar sabit bir ekran genişliğine değil ölçüme dayanır; yazı ölçeği değişse de çalışır.
  */
 export function TableWrap({ className = '', children }: { className?: string; children: ReactNode }) {
@@ -28,10 +30,17 @@ export function TableWrap({ className = '', children }: { className?: string; ch
           else delete cell.dataset.baslik;
         });
       }
-      delete wrap.dataset.kart;
+      const records = [...(table.tBodies[0]?.rows ?? [])].filter((r) => r.cells.length > 1);
       const limit = parseFloat(getComputedStyle(table).fontSize) * 1.5 * MAX_LINES;
-      const squeezed = [...(table.tBodies[0]?.rows ?? [])].some((r) => r.cells.length > 1 && r.offsetHeight > limit);
-      if (table.scrollWidth > wrap.clientWidth + 1 || squeezed) wrap.dataset.kart = '';
+      const fits = () => table.scrollWidth <= wrap.clientWidth + 1 && records.filter((r) => r.offsetHeight > limit).length <= records.length / 2;
+
+      delete wrap.dataset.kart;
+      delete wrap.dataset.dar;
+      if (fits()) return;
+      wrap.dataset.dar = '';
+      if (fits()) return;
+      delete wrap.dataset.dar;
+      wrap.dataset.kart = '';
     };
 
     update();

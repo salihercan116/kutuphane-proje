@@ -1,6 +1,6 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import plugin from 'tailwindcss/plugin';
-import { KUCUK_EKRAN, MENU_EKRANI, OLCEK, OLCEK_KUCUK } from './olcek.config.js';
+import { MENU_EKRANI, OLCEK, ORANLAR } from './olcek.config.js';
 
 /** @type {import('tailwindcss').Config} */
 
@@ -21,8 +21,7 @@ const degiskenler = (o) => ({ '--yazi': String(o.yazi), '--bosluk': String(o.bos
 
 const olcek = plugin(({ addBase }) => {
   addBase({
-    ':root': degiskenler(OLCEK_KUCUK),
-    [`@media (min-width: ${KUCUK_EKRAN}px)`]: { ':root': degiskenler(OLCEK) },
+    ':root': degiskenler(ORANLAR),
     // Kâğıda basılan belgeler özgün boyutunda kalır
     '.print-sheet': degiskenler({ yazi: 1, bosluk: 1, genislik: 1 }),
     // lucide simgeleri: <Icon size={16} /> değeri yazıyla aynı oranda büyür
@@ -35,14 +34,14 @@ export default {
   theme: {
     // Kırılma noktaları içerik genişliğine göredir: içerik büyüdükçe çok sütunlu düzene daha geniş ekranda geçilir
     screens: Object.fromEntries(
-      Object.entries({ sm: 590, md: 750, lg: 1000, xl: 1240, '2xl': 1530 }).map(([k, px]) => [k, `${Math.round(px * OLCEK.genislik)}px`]).concat([['menu', `${MENU_EKRANI}px`]]).sort((a, b) => parseInt(a[1]) - parseInt(b[1])),
+      Object.entries({ sm: 590, md: 750, lg: 1000, xl: 1240, '2xl': 1530 }).map(([k, px]) => [k, `${Math.round(px * OLCEK)}px`]).concat([['menu', `${MENU_EKRANI}px`]]).sort((a, b) => parseInt(a[1]) - parseInt(b[1])),
     ),
     spacing: hepsi(spacing, 'bosluk'),
     fontSize: Object.fromEntries(YAZI.map((n) => [String(n), oranli(`${n}px`, 'yazi')])),
     maxWidth: ({ theme }) => ({ ...theme('spacing'), ...hepsi(defaultTheme.maxWidth({ theme: () => ({}), breakpoints: () => ({}) }), 'genislik') }),
     extend: {
-      width: { ...hepsi(genisler, 'genislik'), menu: oranli('225px', 'genislik') },
-      padding: { menu: oranli('225px', 'genislik') },
+      width: { ...hepsi(genisler, 'genislik'), menu: oranli('260px', 'genislik') },
+      padding: { menu: oranli('260px', 'genislik') },
       colors: {
         page: v('page'),
         sidebar: v('sidebar'),

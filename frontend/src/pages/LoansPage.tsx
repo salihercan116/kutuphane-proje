@@ -139,7 +139,9 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
             <option value="shelf">Raf numarası</option>
           </select>
         </div>
-        <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 min-h-10">
+      </div>
+      <div className="mb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             className="btn-secondary"
             onClick={() => {
@@ -209,7 +211,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
                   <LoanStatusBadge status={l.displayStatus} days={l.overdueDays} />
                 </td>
                 <td>
-                  <div className="flex justify-end gap-1.5">
+                  <div className="actions-wrap flex justify-end gap-1.5">
                     <button className="btn-secondary btn-sm" onClick={() => setDetail(l)} title="Detayları Gör">
                       <Eye size={15} />
                     </button>
@@ -220,7 +222,7 @@ export function LoanList({ tabs }: { tabs: ReactNode }) {
                     )}
                     {can(user, 'kitap_verme') && l.status === 'ACTIVE' && (
                       <button className="btn-secondary btn-sm" onClick={() => setExtend(l)} title="İade Süresini Uzat">
-                        <CalendarPlus size={15} /> Süreyi Uzat
+                        <CalendarPlus size={15} /> <span>Süreyi Uzat</span>
                       </button>
                     )}
                     {can(user, 'kitap_alma') && l.status === 'ACTIVE' && (

@@ -237,7 +237,7 @@ function SchoolYearSection() {
           </select>
         </div>
         {mode === 'year' ? (
-          <div>
+          <div className="max-w-full">
             <label className="label" htmlFor="sy-year">Eğitim Öğretim Yılı</label>
             <select id="sy-year" className="input w-80 max-w-full" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
               {opts?.years.map((y) => (
