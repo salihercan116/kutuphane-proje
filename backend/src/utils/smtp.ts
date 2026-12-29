@@ -1,0 +1,234 @@
+import crypto from 'crypto';
+import net from 'net';
+import tls from 'tls';
+
+/**
+ * Tek ekli e-posta gönderen küçük SMTP istemcisi (ek paket gerektirmez).
+ * Bağlantı her zaman şifrelidir: ya baştan TLS (465) ya da STARTTLS (587). Sunucu STARTTLS sunmuyorsa
+ * şifre açık gönderilmez, işlem durdurulur. Hata metinlerinde şifre ve oturum verisi yer almaz.
+ */
+export type SmtpServer = { host: string; port: number; security: 'tls' | 'starttls'; username: string; password: string };
+export type Mail = { from: string; to: string; subject: string; text: string; attachment: { name: string; type: string; content: Buffer } };
+
+/** Kullanıcıya gösterilebilecek açıklaması olan gönderim hatası */
+export class MailError extends Error {}
+
+const IDLE_MS = Number(process.env.SMTP_TIMEOUT_MS) || 60_000;
+
+type Reply = { code: number; lines: string[] };
+
+/** Sunucu yanıtlarını satır satır okur; bağlantı koparsa veya zaman aşımı olursa bekleyen okuma hata alır */
+class Connection {
+  private buffer = '';
+  private lines: string[] = [];
+  private waiting: { resolve: (r: Reply) => void; reject: (e: Error) => void } | null = null;
+  private failure: Error | null = null;
+
+  constructor(public socket: net.Socket) {
+    this.attach(socket);
+  }
+
+  private attach(socket: net.Socket) {
+    this.socket = socket;
+    socket.setTimeout(IDLE_MS);
+    socket.on('data', (d) => this.onData(d.toString('utf8')));
+    socket.on('timeout', () => this.fail(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
+    socket.on('error', (e) => this.fail(e));
+    socket.on('close', () => this.fail(Object.assign(new Error('closed'), { code: 'ECONNRESET' })));
+  }
+
+  private onData(text: string) {
+    this.buffer += text;
+    const parts = this.buffer.split('\n');
+    this.buffer = parts.pop() ?? '';
+    this.lines.push(...parts.map((l) => l.replace(/\r$/, '')));
+    this.flush();
+  }
+
+  private fail(e: Error) {
+    this.failure ??= e;
+    this.flush();
+  }
+
+  /** "250-..." devam satırı, "250 ..." yanıtın son satırıdır */
+  private flush() {
+    if (!this.waiting) return;
+    const end = this.lines.findIndex((l) => /^\d{3}(?: |$)/.test(l));
+    if (end >= 0) {
+      const lines = this.lines.splice(0, end + 1);
+      const { resolve } = this.waiting;
+      this.waiting = null;
+      resolve({ code: Number(lines[end].slice(0, 3)), lines: lines.map((l) => l.slice(4)) });
+    } else if (this.failure) {
+      const { reject } = this.waiting;
+      this.waiting = null;
+      reject(this.failure);
+    }
+  }
+
+  read(): Promise<Reply> {
+    return new Promise((resolve, reject) => {
+      this.waiting = { resolve, reject };
+      this.flush();
+    });
+  }
+
+  send(line: string): Promise<Reply> {
+    this.socket.write(line + '\r\n');
+    return this.read();
+  }
+
+  /** STARTTLS: aynı bağlantı şifreli hale getirilir; öncesinde gelen veri kullanılmaz */
+  async upgrade(host: string) {
+    const plain = this.socket;
+    plain.removeAllListeners();
+    this.buffer = '';
+    this.lines = [];
+    const secure = tls.connect({ socket: plain, ...tlsOptions(host) });
+    await connected(secure, 'secureConnect');
+    this.attach(secure);
+  }
+}
+
+const tlsOptions = (host: string): tls.ConnectionOptions => ({ minVersion: 'TLSv1.2', ...(net.isIP(host) ? { host } : { servername: host }) });
+
+function connected(socket: net.Socket, event: 'connect' | 'secureConnect'): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = (e: Error) => reject(e);
+    const onTimeout = () => {
+      socket.destroy();
+      reject(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
+    };
+    socket.setTimeout(Math.min(IDLE_MS, 20_000));
+    socket.once('error', onError);
+    socket.once('timeout', onTimeout);
+    socket.once(event, () => {
+      socket.removeListener('error', onError);
+      socket.removeListener('timeout', onTimeout);
+      resolve();
+    });
+  });
+}
+
+function describe(e: unknown): MailError {
+  if (e instanceof MailError) return e;
+  const code = (e as NodeJS.ErrnoException)?.code ?? '';
+  if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EPIPE'].includes(code)) {
+    return new MailError('E-posta sunucusuna ulaşılamadı. İnternet bağlantısını, sunucu adresini ve bağlantı noktasını kontrol edin.');
+  }
+  if (/CERT|SELF_SIGNED|ISSUER|ALTNAME/.test(code)) return new MailError('E-posta sunucusunun güvenlik sertifikası doğrulanamadı.');
+  if (/SSL|TLS/.test(code)) return new MailError('Güvenli bağlantı kurulamadı. Bağlantı noktası ile güvenlik türü uyumlu olmalıdır (587 = STARTTLS, 465 = SSL/TLS).');
+  return new MailError('E-posta gönderilirken beklenmeyen bir hata oluştu.');
+}
+
+function rejected(step: string, r: Reply): MailError {
+  if (r.code === 552 || /size|too large/i.test(r.lines.join(' '))) return new MailError('Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük.');
+  return new MailError(`E-posta sunucusu ${step} kabul etmedi (kod ${r.code}).`);
+}
+
+export async function sendMail(server: SmtpServer, mail: Mail): Promise<void> {
+  let conn: Connection | null = null;
+  let socket: net.Socket | null = null;
+  try {
+    const { host, port } = server;
+    socket = server.security === 'tls' ? tls.connect({ port, ...tlsOptions(host), host }) : net.connect({ host, port });
+    await connected(socket, server.security === 'tls' ? 'secureConnect' : 'connect');
+    const c = (conn = new Connection(socket));
+    const expect = async (reply: Promise<Reply>, code: number, step: string) => {
+      const r = await reply;
+      if (r.code !== code) throw rejected(step, r);
+      return r;
+    };
+
+    await expect(c.read(), 220, 'bağlantıyı');
+    let hello = await expect(c.send('EHLO [127.0.0.1]'), 250, 'bağlantıyı');
+    if (server.security === 'starttls') {
+      if (!hello.lines.some((l) => /^STARTTLS$/i.test(l.trim()))) {
+        throw new MailError('E-posta sunucusu STARTTLS ile güvenli bağlantı sunmuyor. Güvenlik türünü ve bağlantı noktasını kontrol edin.');
+      }
+      await expect(c.send('STARTTLS'), 220, 'güvenli bağlantıyı');
+      await c.upgrade(host);
+      hello = await expect(c.send('EHLO [127.0.0.1]'), 250, 'bağlantıyı');
+    }
+
+    const message = buildMessage(mail);
+    const limit = Number(/^SIZE\s+(\d+)/im.exec(hello.lines.join('\n'))?.[1] ?? 0);
+    if (limit && message.length > limit) {
+      throw new MailError(`Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük (en fazla ${Math.floor(limit / 1024 / 1024)} MB).`);
+    }
+
+    const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
+    const methods = /^AUTH[ =](.*)$/im.exec(hello.lines.join('\n'))?.[1].toUpperCase() ?? '';
+    let auth: Reply;
+    if (/\bPLAIN\b/.test(methods)) auth = await c.send(`AUTH PLAIN ${b64(`\0${server.username}\0${server.password}`)}`);
+    else {
+      await expect(c.send('AUTH LOGIN'), 334, 'oturum açma yöntemini');
+      await expect(c.send(b64(server.username)), 334, 'kullanıcı adını');
+      auth = await c.send(b64(server.password));
+    }
+    if (auth.code !== 235) {
+      throw new MailError('E-posta kullanıcı adı veya şifresi kabul edilmedi. Gmail ve benzeri servislerde normal şifre yerine "uygulama şifresi" gerekir.');
+    }
+
+    await expect(c.send(`MAIL FROM:<${mail.from}>`), 250, 'gönderici adresini');
+    await expect(c.send(`RCPT TO:<${mail.to}>`), 250, 'hedef adresi');
+    await expect(c.send('DATA'), 354, 'iletiyi');
+    c.socket.write(message);
+    await expect(c.send('\r\n.'), 250, 'iletiyi');
+    // İleti kabul edildi; vedalaşma yanıtı beklenmez
+    c.socket.write('QUIT\r\n');
+  } catch (e) {
+    throw describe(e);
+  } finally {
+    const s = conn?.socket ?? socket;
+    s?.on('error', () => undefined);
+    s?.end();
+    setTimeout(() => s?.destroy(), 2000).unref();
+  }
+}
+
+/** Türkçe karakterli başlık (RFC 2047); 75 karakter sınırı için parçalara bölünür */
+function encodeHeader(text: string): string {
+  const words: string[] = [];
+  let part = '';
+  for (const ch of text.replace(/[\r\n]+/g, ' ')) {
+    if (Buffer.byteLength(part + ch) > 45) {
+      words.push(part);
+      part = '';
+    }
+    part += ch;
+  }
+  if (part) words.push(part);
+  return words.map((w) => `=?UTF-8?B?${Buffer.from(w, 'utf8').toString('base64')}?=`).join('\r\n ');
+}
+
+const base64Lines = (content: Buffer) => content.toString('base64').replace(/.{76}(?=.)/g, '$&\r\n');
+
+function buildMessage({ from, to, subject, text, attachment }: Mail): Buffer {
+  const boundary = `kys-${crypto.randomBytes(12).toString('hex')}`;
+  return Buffer.from(
+    [
+      `From: <${from}>`,
+      `To: <${to}>`,
+      `Subject: ${encodeHeader(subject)}`,
+      `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
+      `Message-ID: <${crypto.randomUUID()}@${from.split('@')[1]}>`,
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset=utf-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      base64Lines(Buffer.from(text, 'utf8')),
+      `--${boundary}`,
+      `Content-Type: ${attachment.type}; name="${attachment.name}"`,
+      `Content-Disposition: attachment; filename="${attachment.name}"`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      base64Lines(attachment.content),
+      `--${boundary}--`,
+    ].join('\r\n'),
+    'latin1',
+  );
+}

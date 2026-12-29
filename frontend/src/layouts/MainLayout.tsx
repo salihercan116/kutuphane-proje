@@ -1,0 +1,254 @@
+import { useEffect, useId, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  BookPlus,
+  ChevronDown,
+  FileSpreadsheet,
+  History,
+  Home,
+  LayoutGrid,
+  Library,
+  LogOut,
+  Menu,
+  Settings,
+  Tags,
+  Trash2,
+  UserCircle2,
+  Users,
+  X,
+  ClipboardCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import { useAuth } from '../components/AuthProvider';
+import { ConfirmDialog } from '../components/Modal';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { AppLogo } from '../components/AppLogo';
+import { UpdateProvider } from '../components/UpdateProvider';
+import { useToast } from '../components/Toast';
+import { Notice } from '../components/ui';
+import { api } from '../services/api';
+import { configureSound, preloadSounds } from '../services/sound';
+import { fmtDateTime } from '../services/format';
+import type { BackupStatus, Settings as SettingsData } from '../types';
+import { canOpen, isAdmin } from '../utils/permissions';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}
+/** Altında açılır menü bulunan başlık */
+interface NavGroup {
+  label: string;
+  icon: LucideIcon;
+  children: NavItem[];
+}
+
+const NAV: (NavItem | NavGroup)[] = [
+  { to: '/', label: 'Ana Sayfa', icon: Home },
+  {
+    label: 'Kitap İşlemleri',
+    icon: BookOpen,
+    children: [
+      { to: '/kitaplar', label: 'Kitapları Görüntüle', icon: Library },
+      { to: '/kitap-gir', label: 'Kitap Gir', icon: BookPlus },
+      { to: '/odunc-islemleri', label: 'Kitap Ödünç İşlemleri', icon: ArrowLeftRight },
+      { to: '/kategoriler', label: 'Kategori Yönetimi', icon: Tags },
+      { to: '/raf-yonetimi', label: 'Raf Yönetimi', icon: LayoutGrid },
+      { to: '/kitap-sayimi', label: 'Kitap Sayımı', icon: ClipboardCheck },
+      { to: '/geri-donusum-kutusu', label: 'Geri Dönüşüm Kutusu', icon: Trash2 },
+    ],
+  },
+  { to: '/raporlar', label: 'Raporlar', icon: FileSpreadsheet },
+  { to: '/islem-gecmisi', label: 'İşlem Geçmişi', icon: History },
+  { to: '/personel', label: 'Personel Yönetimi', icon: Users },
+  { to: '/ayarlar', label: 'Ayarlar', icon: Settings },
+];
+
+/** Menü bağlantısı; alt menüdekiler girintili gösterilir */
+function NavEntry({ item: { to, label, icon: Icon }, nested = false }: { item: NavItem; nested?: boolean }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) =>
+        `flex items-center gap-3 px-3 rounded ${nested ? 'h-9 text-[13.5px]' : 'h-10 text-[14px]'} ${
+          isActive ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
+        }`
+      }
+    >
+      <Icon size={nested ? 16 : 18} strokeWidth={1.9} className="shrink-0" />
+      <span className="truncate">{label}</span>
+    </NavLink>
+  );
+}
+
+/** Tıklanınca aşağı doğru açılan menü başlığı. İçindeki sayfalardan biri açılınca kendiliğinden açılır. */
+function NavSection({ group: { label, icon: Icon, children } }: { group: NavGroup }) {
+  const { pathname } = useLocation();
+  const hasActive = children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
+  const [expanded, setExpanded] = useState(hasActive);
+  const listId = useId();
+
+  useEffect(() => {
+    if (hasActive) setExpanded(true);
+  }, [hasActive, pathname]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-controls={listId}
+        className={`w-full flex items-center gap-3 h-10 px-3 rounded text-[14px] text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
+      >
+        <Icon size={18} strokeWidth={1.9} className="shrink-0" />
+        <span className="flex-1 truncate text-left">{label}</span>
+        <ChevronDown size={16} className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
+      </button>
+      <ul id={listId} hidden={!expanded} className="mt-0.5 ml-5 pl-2 border-l border-line space-y-0.5">
+        {children.map((c) => (
+          <li key={c.to}>
+            <NavEntry item={c} nested />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Görülen son yedekleme hatasının zamanı (aynı hata her açılışta tekrar gösterilmez) */
+const BACKUP_ERROR_SEEN_KEY = 'kys_yedek_hatasi_goruldu';
+
+const todayText = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+
+export function MainLayout() {
+  const { user, info, logout } = useAuth();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const location = useLocation();
+
+  // Aynı sayfanın başka bölümüne geçişte de (yalnızca ?sekme değişir) mobil menü kapanır
+  useEffect(() => setOpen(false), [location.key]);
+
+  // Oturum açıldığında: bildirim sesi tercihleri ve son yedekleme hatası
+  useEffect(() => {
+    preloadSounds();
+    api
+      .get<SettingsData>('/api/settings')
+      .then((s) => configureSound({ enabled: s.soundEnabled, volume: s.soundVolume }))
+      .catch(() => undefined);
+    // Yedekleme bilgisi yalnızca yöneticiye açıktır
+    if (!isAdmin(user)) return;
+    api
+      .get<BackupStatus>('/api/backup/status')
+      .then((s) => {
+        if (!s.lastBackupError || !s.lastBackupErrorAt) return;
+        if (localStorage.getItem(BACKUP_ERROR_SEEN_KEY) === s.lastBackupErrorAt) return;
+        localStorage.setItem(BACKUP_ERROR_SEEN_KEY, s.lastBackupErrorAt);
+        toast.warning(`Yedekleme uyarısı (${fmtDateTime(s.lastBackupErrorAt)}): ${s.lastBackupError} Ayrıntılar için Ayarlar > Otomatik Yedekleme bölümüne bakın.`);
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Kullanıcının açamadığı sayfalar menüde yer almaz; içi boş kalan başlık gösterilmez
+  const nav = NAV.map((n) => ('children' in n ? { ...n, children: n.children.filter((c) => canOpen(user, c.to)) } : n)).filter((n) =>
+    'children' in n ? n.children.length > 0 : canOpen(user, n.to),
+  );
+
+  const sidebar = (
+    <nav className="flex flex-col h-full">
+      <div className="h-16 flex items-center gap-3 px-5 border-b border-line">
+        <AppLogo src={info?.schoolLogo} className="w-10 h-10" alt="Uygulama logosu" />
+        <div className="leading-tight min-w-0">
+          <div className="text-[14px] font-semibold truncate">Kütüphane</div>
+          <div className="text-[12px] text-muted truncate">Yönetim Sistemi</div>
+        </div>
+      </div>
+      <ul className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+        {nav.map((n) => (
+          <li key={n.label}>{'children' in n ? <NavSection group={n} /> : <NavEntry item={n} />}</li>
+        ))}
+        <li className="pt-2 mt-2 border-t border-line">
+          <button
+            onClick={() => setConfirmLogout(true)}
+            className="w-full flex items-center gap-3 h-10 px-3 rounded text-[14px] text-ink hover:bg-card"
+          >
+            <LogOut size={18} strokeWidth={1.9} />
+            Çıkış Yap
+          </button>
+        </li>
+      </ul>
+      <div className="px-5 py-3 border-t border-line text-[12px] text-muted">Sürüm 1.6</div>
+    </nav>
+  );
+
+  const layout = (
+    <div className="min-h-full bg-page">
+      {/* Masaüstü sabit menü */}
+      <aside className="hidden lg:block fixed inset-y-0 left-0 w-[260px] border-r border-line bg-sidebar z-30">{sidebar}</aside>
+
+      {/* Mobil menü */}
+      {open && (
+        <div className="lg:hidden fixed inset-0 z-40">
+          <div className="absolute inset-0 overlay" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-[270px] bg-sidebar border-r border-line">
+            <button className="absolute right-3 top-4 p-1 text-muted" onClick={() => setOpen(false)} aria-label="Menüyü kapat">
+              <X size={20} />
+            </button>
+            {sidebar}
+          </aside>
+        </div>
+      )}
+
+      <div className="lg:pl-[260px] min-h-full flex flex-col">
+        <header className="sticky top-0 z-20 h-16 bg-page border-b border-line flex items-center gap-3 px-4 md:px-8">
+          <button className="lg:hidden p-2 -ml-2" onClick={() => setOpen(true)} aria-label="Menüyü aç">
+            <Menu size={22} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-semibold truncate">{info?.schoolName || 'Okul Adı'}</div>
+            <div className="text-[12px] text-muted truncate">{info?.libraryName || 'Okul Kütüphanesi'} · Kütüphane Yönetim Sistemi</div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0 sm:pr-4 sm:border-r border-line">
+            <div className="hidden md:block text-[13px] text-muted">{todayText}</div>
+            <ThemeToggle />
+          </div>
+          <div className="flex items-center gap-2 text-[13px] shrink-0">
+            <UserCircle2 size={22} className="text-muted" />
+            <div className="leading-tight hidden sm:block">
+              <div className="font-medium">{user?.username}</div>
+              <div className="text-muted text-[12px]">{isAdmin(user) ? 'Yönetici' : 'Personel'}</div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 px-4 md:px-8 py-6 md:py-8 w-full max-w-[1600px]">
+          {canOpen(user, location.pathname) ? (
+            <Outlet />
+          ) : (
+            <Notice kind="warning">Bu sayfayı açmak için yetkiniz bulunmuyor. Gerekliyse yöneticinizden yetki isteyin.</Notice>
+          )}
+        </main>
+      </div>
+
+      <ConfirmDialog
+        open={confirmLogout}
+        title="Çıkış Yap"
+        message="Oturumu kapatmak istediğinize emin misiniz?"
+        confirmText="Çıkış Yap"
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout().catch((e) => toast.error(`Çıkış yapılamadı, oturumunuz hâlâ açık. ${(e as Error).message}`));
+        }}
+        onClose={() => setConfirmLogout(false)}
+      />
+    </div>
+  );
+  // Güncelleme denetimi ve penceresi yalnızca yönetici oturumunda çalışır
+  return isAdmin(user) ? <UpdateProvider>{layout}</UpdateProvider> : layout;
+}

@@ -1,0 +1,345 @@
+// Okul Kütüphane Yönetim Sistemi - Veritabanı şeması
+// NOT: Öğrenci tablosu bilinçli olarak YOKTUR. Öğrenci bilgileri yalnızca Loans tablosunda tutulur.
+// NOT: "Loans_active_book_key" kısmi unique index'i migration SQL dosyasına elle eklenmiştir
+//      (aynı kitap için aynı anda yalnızca bir aktif ödünç kaydı).
+// NOT: "Books_barcode_active_key" kısmi unique index'i de elle eklenmiştir: barkod yalnızca
+//      aktif (geri dönüşüm kutusunda olmayan) kitaplar arasında benzersizdir.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Book {
+  id         Int      @id @default(autoincrement())
+  name       String
+  author     String
+  /// Aktif kitaplar arasında benzersiz (kısmi unique index); metin olarak saklanır, baştaki sıfırlar korunur
+  barcode    String
+  /// Ödünç durumu: AVAILABLE = Kütüphanede, LOANED = Ödünç Verildi (yalnızca ödünç/iade işlemleri değiştirir)
+  status     String   @default("AVAILABLE")
+  /// Raf numarası (metin, büyük harfe çevrilmiş; ör. "A1", "B-05"). NULL = Raf Belirtilmemiş
+  shelfNumber String?
+  /// Kategori ve o kategoriye ait tür (ikisi de isteğe bağlı; NULL = belirtilmemiş)
+  categoryId Int?
+  category   Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  typeId     Int?
+  type       CategoryType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  /// Fiziksel durum: GOOD = Sağlam, DAMAGED = Hasarlı, LOST = Kayıp (ödünç durumundan ayrı alan)
+  condition  String   @default("GOOD")
+  /// true = Geri Dönüşüm Kutusunda (aktif envanterde görünmez, ödünç verilemez, sayıma girmez)
+  isArchived Boolean  @default(false)
+  /// Geri dönüşüm kutusuna taşınma zamanı ve taşıyan kullanıcı
+  archivedAt   DateTime?
+  archivedById Int?
+  archivedBy   String?
+  /// Türkçe karakterlerden arındırılmış küçük harfli arama anahtarı (ad | yazar | barkod | raf)
+  searchKey  String   @default("")
+  /// Yalnızca yazar adının arama anahtarı (yazar filtresi için)
+  authorKey  String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  loans      Loan[]
+  conditionLogs BookConditionLog[]
+
+  @@index([barcode])
+  @@index([isArchived, status])
+  @@index([isArchived, archivedAt])
+  @@index([searchKey])
+  @@index([authorKey])
+  @@index([createdAt])
+  @@index([shelfNumber])
+  @@index([condition])
+  @@index([categoryId])
+  @@index([typeId])
+  @@map("Books")
+}
+
+/// Kitap kategorisi (ör. Edebiyat, Tarih)
+model Category {
+  id        Int            @id @default(autoincrement())
+  name      String
+  /// Türkçe ve büyük/küçük harf duyarsız benzersizlik ve arama anahtarı
+  nameKey   String         @unique
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  types     CategoryType[]
+  books     Book[]
+
+  @@map("Categories")
+}
+
+/// Kategorinin türü (ör. Edebiyat → Roman, Hikâye, Şiir)
+model CategoryType {
+  id         Int      @id @default(autoincrement())
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  nameKey    String
+  books      Book[]
+
+  @@unique([categoryId, nameKey])
+  @@map("CategoryTypes")
+}
+
+/// Kitap fiziksel durum değişikliklerinin tarihçesi
+model BookConditionLog {
+  id            Int      @id @default(autoincrement())
+  bookId        Int
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  fromCondition String
+  toCondition   String
+  note          String?
+  userId        Int?
+  /// İşlemi yapan kullanıcı adı (kullanıcı adı sonradan değişse de kayıt korunur)
+  username      String   @default("")
+  /// MANUAL = Kitap ekranından, INVENTORY = Sayım sonucundan
+  source        String   @default("MANUAL")
+  createdAt     DateTime @default(now())
+
+  @@index([bookId, createdAt])
+  @@map("BookConditionLogs")
+}
+
+/// Kitap sayımı (tüm kütüphane veya tek raf)
+model InventoryCount {
+  id             Int             @id @default(autoincrement())
+  /// ALL = Tüm kütüphane, SHELF = Belirli raf
+  scope          String
+  shelfNumber    String?
+  /// ACTIVE = Devam ediyor, PAUSED = Duraklatıldı, COMPLETED = Tamamlandı
+  status         String          @default("ACTIVE")
+  startedAt      DateTime        @default(now())
+  pausedAt       DateTime?
+  completedAt    DateTime?
+  userId         Int?
+  username       String          @default("")
+  completedBy    String?
+  /// Sayım başlangıcında kapsama alınan kitap sayısı
+  expectedCount  Int             @default(0)
+  /// Tamamlanınca kaydedilen sonuç özeti
+  foundCount     Int             @default(0)
+  missingCount   Int             @default(0)
+  misplacedCount Int             @default(0)
+  loanedCount    Int             @default(0)
+  damagedCount   Int             @default(0)
+  lostCount      Int             @default(0)
+  items          InventoryItem[]
+
+  @@index([status])
+  @@index([startedAt])
+  @@map("InventoryCounts")
+}
+
+/// Sayım kapsamındaki (veya sayım sırasında başka raftan okutulan) kitap
+model InventoryItem {
+  id              Int            @id @default(autoincrement())
+  countId         Int
+  count           InventoryCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  /// Kitap kalıcı silinirse sayım geçmişi korunur (kitap bilgileri aşağıda kopyalanmıştır)
+  bookId          Int?
+  name            String
+  author          String
+  barcode         String
+  /// Kitabın kayıtlı raf numarası (sayım başlangıcındaki)
+  expectedShelf   String?
+  /// Sayım başlangıcında kapsama alındı mı (false = başka raftan okutuldu)
+  inScope         Boolean        @default(true)
+  conditionAtStart String        @default("GOOD")
+  loanedAtStart   Boolean        @default(false)
+  scannedAt       DateTime?
+  /// Okutulduğu sırada sayılan fiziksel raf
+  scannedShelf    String?
+  misplaced       Boolean        @default(false)
+  /// Sayım tamamlanınca: FOUND, MISPLACED, MISSING, LOANED, DAMAGED, LOST
+  result          String?
+  markedLostAt    DateTime?
+
+  @@unique([countId, bookId])
+  @@index([countId, scannedAt])
+  @@map("InventoryItems")
+}
+
+model Loan {
+  id                  Int       @id @default(autoincrement())
+  bookId              Int
+  book                Book      @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  studentFirstName    String
+  studentLastName     String
+  /// Okul numarası metin olarak saklanır, unique DEĞİLDİR
+  studentSchoolNumber String
+  studentSearchKey    String    @default("")
+  loanDate            DateTime  @default(now())
+  dueDate             DateTime
+  returnDate          DateTime?
+  /// ACTIVE = Öğrencide, RETURNED = İade Edildi
+  status              String    @default("ACTIVE")
+  /// İlk planlanan iade tarihi: süre ilk kez uzatıldığında yazılır (uzatılmadıysa NULL)
+  originalDueDate     DateTime?
+  /// İade süresi kaç kez uzatıldı
+  extensionCount      Int       @default(0)
+  lastExtendedAt      DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  extensions          LoanExtension[]
+
+  @@index([bookId])
+  @@index([status, dueDate])
+  @@index([studentSchoolNumber])
+  @@index([studentSearchKey])
+  @@index([loanDate])
+  @@index([returnDate])
+  @@map("Loans")
+}
+
+/// İade süresi uzatma geçmişi: her uzatmada eski ve yeni planlanan iade tarihi saklanır
+model LoanExtension {
+  id              Int      @id @default(autoincrement())
+  loanId          Int
+  loan            Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  previousDueDate DateTime
+  newDueDate      DateTime
+  /// Hızlı seçenek (7/15/30 gün); özel tarih seçildiyse NULL
+  days            Int?
+  /// Uzatma açıklaması (isteğe bağlı)
+  note            String?
+  userId          Int?
+  username        String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([loanId, createdAt])
+  @@map("LoanExtensions")
+}
+
+/// Raf kaydı. Kitaplar raf numarasını metin olarak taşır (Books.shelfNumber); bu tablo raf listesi ve açıklamalar içindir.
+/// Kitaplarda kullanılan her raf numarası için kayıt otomatik oluşturulur.
+model Shelf {
+  id          Int      @id @default(autoincrement())
+  /// Benzersiz raf numarası (büyük harfe çevrilmiş; ör. "A1", "B-05")
+  number      String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("Shelves")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  passwordHash String
+  /// ADMIN = Yönetici (tüm yetkiler), STAFF = Personel (yalnızca aşağıda verilen yetkiler)
+  role         String        @default("ADMIN")
+  /// Personel yetkileri; yönetici hesabında dikkate alınmaz
+  kitap_verme    Boolean     @default(false)
+  kitap_alma     Boolean     @default(false)
+  uye_yonetimi   Boolean     @default(false)
+  /// Ekstra yetkiler (kitap silme yetki değildir, yalnızca yönetici yapar)
+  kitap_ekleme    Boolean    @default(false)
+  kitap_duzenleme Boolean    @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sessions     Session[]
+  logs         ActivityLog[]
+
+  @@map("Users")
+}
+
+model Session {
+  /// Oturum belirtecinin SHA-256 özeti (belirtecin kendisi saklanmaz)
+  id        String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("Sessions")
+}
+
+model Setting {
+  id              Int      @id @default(1)
+  schoolName      String   @default("")
+  schoolLogo      String?
+  libraryName     String   @default("Okul Kütüphanesi")
+  defaultLoanDays Int      @default(15)
+  /// Bildirim sesleri
+  soundEnabled    Boolean  @default(true)
+  /// Ses seviyesi (0-100)
+  soundVolume     Int      @default(40)
+  /// Otomatik yedekleme sıklığı (gün): 15, 30 veya 0 (kapalı)
+  backupFrequencyDays Int  @default(15)
+  /// Alternatif yedekleme klasörü (NULL = varsayılan yerel yedek klasörü)
+  backupLocation  String?
+  /// Saklanacak otomatik yedek sayısı
+  backupKeepCount Int      @default(12)
+  /// Son başarılı otomatik yedekleme
+  lastAutoBackupAt   DateTime?
+  lastAutoBackupFile String?
+  /// Son yedekleme hatası (kullanıcıya bildirilir)
+  lastBackupError    String?
+  lastBackupErrorAt  DateTime?
+  /// Eğitim öğretim yılı başlangıç ve bitiş günü (AA-GG); yıl raporlarında kullanılır
+  schoolYearStart String   @default("09-01")
+  schoolYearEnd   String   @default("06-30")
+  /// Veritabanını en son açan uygulama sürümü ve sürümün ilk açıldığı zaman (son güncelleme tarihi)
+  appVersion      String?
+  appUpdatedAt    DateTime?
+  updatedAt       DateTime @updatedAt
+
+  @@map("Settings")
+}
+
+/// E-postaya yedekleme ayarları (tek satır). Settings tablosundan ayrıdır: yalnızca yönetici okuyabilir.
+model MailSetting {
+  id            Int       @id @default(1)
+  host          String    @default("")
+  port          Int       @default(587)
+  /// starttls (genellikle 587) veya tls (genellikle 465); şifresiz bağlantı desteklenmez
+  security      String    @default("starttls")
+  username      String    @default("")
+  /// AES-256-GCM ile şifreli SMTP şifresi; anahtar veritabanında ve yedeklerde bulunmaz (bkz. utils/secret.ts)
+  passwordEnc   String?
+  fromAddress   String    @default("")
+  toAddress     String    @default("")
+  /// Otomatik gönderim: 0 = kapalı, 1 = günlük, 7 = haftalık
+  frequencyDays Int       @default(0)
+  lastSentAt    DateTime?
+  lastError     String?
+  lastErrorAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@map("MailSettings")
+}
+
+/// İşlem geçmişi: yalnızca eklenir; düzenleme veya silme API'si yoktur.
+/// Parola, oturum anahtarı ve öğrenci kişisel bilgileri yazılmaz.
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// İşlemi yapan kullanıcı adı (kullanıcı adı sonradan değişse de kayıt korunur; "" = sistem)
+  username    String   @default("")
+  action      String
+  description String
+  /// İlgili kitap (varsa)
+  bookId      Int?
+  bookName    String?
+  barcode     String?
+  /// Değişen alanlar: JSON [{ "field": "...", "before": "...", "after": "..." }]
+  details     String?
+  /// Kitap adı ve barkod için Türkçe duyarsız arama anahtarı
+  searchKey   String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([username])
+  @@index([bookId])
+  @@map("ActivityLogs")
+}

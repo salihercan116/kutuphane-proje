@@ -1,0 +1,495 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ================================================================
+   TEMA DEĞİŞKENLERİ (tek merkez)
+   Değerler "R G B" biçimindedir; Tailwind saydamlık ekleyebilsin diye.
+   Açık tema varsayılandır; <html data-theme="dark"> koyu temayı açar.
+   ================================================================ */
+@layer base {
+  :root,
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --c-page: 255 255 255; /* #FFFFFF ana arka plan */
+    --c-sidebar: 245 246 248; /* #F5F6F8 sol menü */
+    --c-card: 255 255 255; /* #FFFFFF kart / modal */
+    --c-subtle: 245 246 248; /* #F5F6F8 ikincil yüzey, hover */
+    --c-field: 255 255 255; /* #FFFFFF form alanları */
+    --c-thead: 243 244 246; /* #F3F4F6 tablo başlığı */
+    --c-rowhover: 250 250 251; /* #FAFAFB tablo satır hover */
+    --c-ink: 17 17 17; /* #111111 ana yazı */
+    --c-muted: 107 114 128; /* #6B7280 ikincil yazı */
+    --c-line: 229 231 235; /* #E5E7EB kenarlık */
+    --c-primary: 23 23 23; /* #171717 ana buton */
+    --c-primary-hover: 0 0 0;
+    --c-on-primary: 255 255 255; /* #FFFFFF buton yazısı */
+    --c-success: 21 128 61; /* #15803D */
+    --c-success-soft: 240 253 244;
+    --c-danger: 220 38 38; /* #DC2626 */
+    --c-danger-strong: 185 28 28;
+    --c-danger-soft: 254 242 242;
+    --c-on-danger: 255 255 255;
+    --c-warn: 180 83 9; /* amber-700 */
+    --c-warn-soft: 255 251 235;
+    /* Kitap durumu etiketleri: Ödünç (mavi), Hasarlı (turuncu) */
+    --c-info: 29 78 216; /* #1D4ED8 */
+    --c-info-soft: 239 246 255;
+    --c-orange: 194 65 12; /* #C2410C */
+    --c-orange-soft: 255 247 237;
+    --c-overlay: 0 0 0;
+    --overlay-alpha: 0.4;
+    --shadow-alpha-soft: 0.04;
+    --shadow-alpha-pop: 0.12;
+    --scrollbar-thumb: 203 205 210;
+    --scrollbar-thumb-hover: 156 160 168;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --c-page: 13 13 13; /* #0D0D0D */
+    --c-sidebar: 20 20 20; /* #141414 */
+    --c-card: 26 26 26; /* #1A1A1A */
+    --c-subtle: 32 32 32; /* #202020 */
+    --c-field: 23 23 23; /* #171717 */
+    --c-thead: 32 32 32; /* #202020 */
+    --c-rowhover: 38 38 38; /* #262626 */
+    --c-ink: 255 255 255; /* #FFFFFF */
+    --c-muted: 163 163 163; /* #A3A3A3 */
+    --c-line: 48 48 48; /* #303030 */
+    --c-primary: 255 255 255; /* #FFFFFF */
+    --c-primary-hover: 229 229 229;
+    --c-on-primary: 17 17 17; /* #111111 */
+    --c-success: 74 222 128; /* koyu zeminde okunur yeşil */
+    --c-success-soft: 13 38 22;
+    --c-danger: 248 113 113; /* koyu zeminde okunur kırmızı */
+    --c-danger-strong: 239 68 68;
+    --c-danger-soft: 48 16 16;
+    --c-on-danger: 17 17 17;
+    --c-warn: 251 191 36;
+    --c-warn-soft: 45 34 10;
+    --c-info: 96 165 250; /* koyu zeminde okunur mavi */
+    --c-info-soft: 15 30 56;
+    --c-orange: 251 146 60; /* koyu zeminde okunur turuncu */
+    --c-orange-soft: 52 26 8;
+    --c-overlay: 0 0 0;
+    --overlay-alpha: 0.65;
+    --shadow-alpha-soft: 0.4;
+    --shadow-alpha-pop: 0.6;
+    --scrollbar-thumb: 64 64 64;
+    --scrollbar-thumb-hover: 96 96 96;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    background-color: rgb(var(--c-page));
+  }
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+    font-size: 14px;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-ink;
+  }
+
+  /* Kaydırma çubukları */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--scrollbar-thumb)) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--scrollbar-thumb));
+    border-radius: 6px;
+    border: 2px solid rgb(var(--c-page));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--scrollbar-thumb-hover));
+  }
+
+  /* Tarih seçici simgesi koyu temada görünür olsun */
+  :root[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: 0.8;
+  }
+  /* Açılır menü seçenekleri */
+  select option {
+    background-color: rgb(var(--c-field));
+    color: rgb(var(--c-ink));
+  }
+  /* Otomatik doldurma arka planı tema ile uyumlu */
+  input:-webkit-autofill {
+    -webkit-text-fill-color: rgb(var(--c-ink));
+    -webkit-box-shadow: 0 0 0 1000px rgb(var(--c-field)) inset;
+    caret-color: rgb(var(--c-ink));
+  }
+}
+
+@layer components {
+  .input {
+    @apply block w-full h-10 rounded border border-line bg-field px-3 text-[14px] text-ink placeholder:text-muted/70
+      focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-subtle disabled:text-muted;
+  }
+  /* Edge/Windows'un kendi şifre gösterme düğmesi gizlenir; yerine PasswordInput'taki göz simgesi kullanılır */
+  .password-input::-ms-reveal,
+  .password-input::-ms-clear {
+    display: none;
+  }
+  .input-lg {
+    @apply h-12 text-[16px] tracking-wide;
+  }
+  .label {
+    @apply block text-[13px] font-semibold text-ink mb-1.5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded text-[14px] font-medium border
+      whitespace-nowrap select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ink
+      focus-visible:ring-offset-page disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-primary border-primary text-on-primary hover:bg-primary-hover hover:border-primary-hover;
+  }
+  .btn-secondary {
+    @apply btn bg-card border-line text-ink hover:bg-subtle;
+  }
+  .btn-danger {
+    @apply btn bg-card border-danger/40 text-danger hover:bg-danger-soft;
+  }
+  .btn-danger-solid {
+    @apply btn bg-danger border-danger text-on-danger hover:bg-danger-strong hover:border-danger-strong;
+  }
+  .btn-sm {
+    @apply h-8 px-2.5 text-[13px] gap-1.5;
+  }
+  .file-input {
+    @apply block max-w-full text-[13px] text-ink file:mr-3 file:h-10 file:px-4 file:rounded file:border file:border-line
+      file:bg-card file:text-ink file:text-[14px] file:font-medium file:cursor-pointer hover:file:bg-subtle;
+  }
+  .checkbox {
+    @apply w-4 h-4 accent-primary;
+  }
+  /* Uygulama logosu: açık temada orijinal görünüm, koyu temada beyaz yuvarlak zemin */
+  .app-logo {
+    @apply inline-flex shrink-0 items-center justify-center;
+  }
+  :root[data-theme='dark'] .app-logo {
+    background-color: #ffffff;
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+  :root[data-theme='dark'] .app-logo-custom {
+    padding: 12%;
+  }
+  .overlay {
+    background-color: rgb(var(--c-overlay) / var(--overlay-alpha));
+  }
+  .table-wrap {
+    @apply w-full overflow-x-auto border border-line rounded bg-card;
+  }
+  .table {
+    @apply w-full border-collapse text-[13.5px] text-ink;
+  }
+  .table thead th {
+    @apply bg-thead text-left font-semibold text-ink px-3 py-2.5 border-b border-line whitespace-nowrap;
+  }
+  .table tbody td {
+    @apply px-3 py-2.5 border-b border-line align-middle;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .table tbody tr:hover {
+    @apply bg-rowhover;
+  }
+  .row-error {
+    @apply bg-danger-soft/60;
+  }
+  .section-title {
+    @apply text-[15px] font-semibold text-ink;
+  }
+  .page-title {
+    @apply text-[22px] font-semibold text-ink tracking-tight;
+  }
+}
+
+/* ================================================================
+   RENK TONLARI (ana sayfa kutuları ve hızlı işlem düğmeleri)
+   Her ton dört değer taşır: soft = zemin, line = kenarlık, mid = hover, ink = yazı/simge.
+   Yazı ile zemin arasındaki kontrast her iki temada da WCAG AA (4,5:1) üzerindedir.
+   ================================================================ */
+.tone-blue {
+  --t-soft: 239 246 255;
+  --t-line: 191 219 254;
+  --t-mid: 219 234 254;
+  --t-ink: 30 64 175;
+}
+.tone-green {
+  --t-soft: 240 253 244;
+  --t-line: 187 247 208;
+  --t-mid: 220 252 231;
+  --t-ink: 22 101 52;
+}
+.tone-violet {
+  --t-soft: 245 243 255;
+  --t-line: 221 214 254;
+  --t-mid: 237 233 254;
+  --t-ink: 91 33 182;
+}
+.tone-red {
+  --t-soft: 254 242 242;
+  --t-line: 254 202 202;
+  --t-mid: 254 226 226;
+  --t-ink: 153 27 27;
+}
+.tone-pink {
+  --t-soft: 253 242 248;
+  --t-line: 251 207 232;
+  --t-mid: 252 231 243;
+  --t-ink: 157 23 77;
+}
+.tone-teal {
+  --t-soft: 240 253 250;
+  --t-line: 153 246 228;
+  --t-mid: 204 251 241;
+  --t-ink: 17 94 89;
+}
+.tone-orange {
+  --t-soft: 255 247 237;
+  --t-line: 254 215 170;
+  --t-mid: 255 237 213;
+  --t-ink: 154 52 18;
+}
+.tone-slate {
+  --t-soft: 241 245 249;
+  --t-line: 203 213 225;
+  --t-mid: 226 232 240;
+  --t-ink: 51 65 85;
+}
+:root[data-theme='dark'] .tone-blue {
+  --t-soft: 18 28 48;
+  --t-line: 38 60 104;
+  --t-mid: 25 40 70;
+  --t-ink: 147 197 253;
+}
+:root[data-theme='dark'] .tone-green {
+  --t-soft: 14 34 22;
+  --t-line: 26 74 46;
+  --t-mid: 19 48 31;
+  --t-ink: 134 239 172;
+}
+:root[data-theme='dark'] .tone-violet {
+  --t-soft: 31 24 52;
+  --t-line: 68 52 112;
+  --t-mid: 44 34 74;
+  --t-ink: 196 181 253;
+}
+:root[data-theme='dark'] .tone-red {
+  --t-soft: 46 20 20;
+  --t-line: 100 40 40;
+  --t-mid: 64 28 28;
+  --t-ink: 252 165 165;
+}
+:root[data-theme='dark'] .tone-pink {
+  --t-soft: 46 20 35;
+  --t-line: 100 40 74;
+  --t-mid: 64 28 48;
+  --t-ink: 249 168 212;
+}
+:root[data-theme='dark'] .tone-teal {
+  --t-soft: 12 36 34;
+  --t-line: 24 78 72;
+  --t-mid: 17 51 48;
+  --t-ink: 94 234 212;
+}
+:root[data-theme='dark'] .tone-orange {
+  --t-soft: 46 28 14;
+  --t-line: 102 58 26;
+  --t-mid: 64 39 20;
+  --t-ink: 253 186 116;
+}
+:root[data-theme='dark'] .tone-slate {
+  --t-soft: 32 35 40;
+  --t-line: 66 72 82;
+  --t-mid: 44 48 55;
+  --t-ink: 203 213 225;
+}
+
+.tone-card {
+  background-color: rgb(var(--t-soft));
+  border: 1px solid rgb(var(--t-line));
+}
+a.tone-card:hover {
+  background-color: rgb(var(--t-mid));
+}
+.tone-icon {
+  background-color: rgb(var(--t-mid));
+  color: rgb(var(--t-ink));
+}
+a.tone-card:hover .tone-icon {
+  background-color: rgb(var(--t-line));
+}
+.tone-text {
+  color: rgb(var(--t-ink));
+}
+.tone-btn {
+  background-color: rgb(var(--t-mid));
+  border-color: rgb(var(--t-line));
+  color: rgb(var(--t-ink));
+}
+.tone-btn:hover:not(:disabled) {
+  background-color: rgb(var(--t-line));
+  border-color: rgb(var(--t-ink) / 0.45);
+}
+
+/* ================================================================
+   YAZDIRMA (Envanter listesi)
+   Belge her temada beyaz zemin + siyah yazı; ekranda A4 kâğıt görünümü.
+   ================================================================ */
+.print-sheet {
+  margin: 24px auto;
+  width: 210mm;
+  max-width: calc(100% - 24px);
+  background: #fff;
+  color: #000;
+  padding: 12mm 10mm;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+.print-sheet-landscape {
+  width: 297mm;
+}
+.print-doc {
+  background: #fff;
+  color: #000;
+  font-family: Arial, 'Segoe UI', Tahoma, sans-serif;
+  font-size: 10pt;
+  line-height: 1.3;
+}
+.print-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.print-logo,
+.print-logo-space {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.print-head-text {
+  flex: 1;
+  text-align: center;
+}
+.print-school {
+  font-size: 13pt;
+  font-weight: 700;
+}
+.print-library {
+  font-size: 10pt;
+}
+.print-title {
+  font-size: 12pt;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.print-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font-size: 9pt;
+  margin: 6px 0 8px;
+}
+.print-filters {
+  flex-basis: 100%;
+}
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 9pt;
+  color: #000;
+}
+.print-table thead {
+  display: table-header-group; /* başlık her sayfada tekrarlanır */
+}
+.print-table th,
+.print-table td {
+  border: 0.6pt solid #000;
+  padding: 3px 4px;
+  vertical-align: top;
+  overflow-wrap: anywhere; /* uzun kitap adları hücre içinde alt satıra geçer */
+  word-break: break-word;
+  background: #fff;
+  color: #000;
+}
+.print-table th {
+  background: #e6e6e6;
+  font-weight: 700;
+  text-align: center;
+}
+.print-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-group td {
+  background: #f3f3f3;
+  font-weight: 700;
+}
+
+/* Faaliyet raporu (yazdırma): bölüm başlıkları, özet kutuları ve siyah-beyaz grafikler */
+.sy-doc .sy-h {
+  font-size: 11pt;
+  font-weight: 700;
+  margin: 4px 0 6px;
+}
+.sy-doc .sy-box {
+  border: 0.6pt solid #000;
+  padding: 4px 6px;
+  break-inside: avoid;
+}
+.sy-doc .sy-chart {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  color: #000;
+}
+.sy-doc section {
+  break-inside: auto;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .print-root {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet,
+  .print-sheet-landscape {
+    margin: 0;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    box-shadow: none;
+  }
+  .print-table th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

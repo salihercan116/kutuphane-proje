@@ -1,0 +1,39 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+installer/build/
+*.tsbuildinfo
+
+# Kurulum paketleri (GitHub Releases bölümüne eklenir, kaynak koda değil)
+*.exe
+*.zip
+*.zip.tmp
+
+# Veritabanı, yedekler ve kayıtlar: öğrenci bilgileri içerir
+data/
+backups/
+guvenlik-yedekleri/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+
+# Ortam değişkenleri, şifreler ve anahtarlar
+.env
+.env.*
+!.env.example
+*.anahtar
+*.key
+*.pem
+*.pfx
+# Yalnızca yerel testlerde kullanılan, hiçbir yerde geçerli olmayan "localhost" sertifikasının anahtarı
+!backend/tests/fixtures/smtp-test.key
+
+# Düzenleyici ve işletim sistemi dosyaları
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+.DS_Store
