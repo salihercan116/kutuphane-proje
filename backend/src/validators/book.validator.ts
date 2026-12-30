@@ -67,9 +67,10 @@ export const purgeSchema = z.object({
 const bulkIds = z
   .array(idParam, { required_error: 'Lütfen en az bir kitap seçin.', invalid_type_error: 'Geçersiz kitap listesi.' })
   .min(1, 'Lütfen en az bir kitap seçin.')
-  .max(5000, 'Tek seferde en fazla 5.000 kitap güncellenebilir.');
+  .max(5000, 'Tek seferde en fazla 5.000 kitap için işlem yapılabilir.');
 export const bulkShelfSchema = z.object({ ids: bulkIds, shelfNumber: requiredShelfSchema });
 export const bulkTypeSchema = z.object({ ids: bulkIds, typeId: typeIdSchema });
+export const bulkDeleteSchema = z.object({ ids: bulkIds });
 
 export const BOOK_CONDITIONS = ['GOOD', 'DAMAGED', 'LOST'] as const;
 export type BookCondition = (typeof BOOK_CONDITIONS)[number];
@@ -83,6 +84,8 @@ export const conditionChangeSchema = z.object({
     .nullable()
     .transform((v) => (v ? cleanText(v) || null : null)),
 });
+
+export const bulkConditionSchema = conditionChangeSchema.extend({ ids: bulkIds });
 
 export const importConfirmSchema = z.object({
   rows: z

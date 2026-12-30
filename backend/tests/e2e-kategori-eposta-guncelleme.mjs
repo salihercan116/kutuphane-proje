@@ -234,6 +234,93 @@ function parseMail(raw) {
   return { head, subject, text: parts[0].body.toString('utf8'), attachment: { name: /filename="(.*?)"/.exec(parts[1].head)[1], content: parts[1].body } };
 }
 
+// ---------------------------------------------------------------- Seçilen kitaplarla toplu silme ve durum belirleme
+async function bulkTests() {
+  const app = new App('toplu', 3989);
+  await app.start();
+  try {
+    await app.setup();
+    await app.staff('duzenleyici', { kitap_verme: true, kitap_alma: true, uye_yonetimi: true, kitap_ekleme: true, kitap_duzenleme: true });
+    await app.staff('ekleyici', { kitap_ekleme: true });
+    const typeId = (await app.call('POST', '/api/types', { name: 'Roman' })).data.type.id;
+    const ids = [];
+    for (let i = 1; i <= 6; i++) ids.push((await app.call('POST', '/api/books', { name: 'Kitap ' + i, author: 'Yazar', barcode: 'T-' + i, shelfNumber: 'A1', typeId })).data.book.id);
+    const loan = await app.call('POST', '/api/loans', { studentFirstName: 'Ad', studentLastName: 'Soyad', studentSchoolNumber: '5', barcode: 'T-1' });
+    assert(loan.status === 201, JSON.stringify(loan.data));
+    const list = async () => (await app.call('GET', '/api/books')).data.items;
+    const conds = async () => (await list()).map((b) => b.barcode + ':' + b.condition).sort().join();
+    const cond = (body, who) => app.call('POST', '/api/books/bulk-condition', body, who);
+    const del = (list, who) => app.call('POST', '/api/books/bulk-delete', { ids: list }, who);
+    const logs = async (action) => (await app.call('GET', '/api/activity?action=' + action)).data.items;
+
+    await test('Toplu durum: geçersiz istek ve yetkisiz personel reddedilir, hiçbir kitap değişmez', async () => {
+      const before = JSON.stringify(await list());
+      const r = [await cond({ ids: [], condition: 'LOST' }), await cond({ ids, condition: 'YOK' }), await cond({ ids }), await cond({ ids, condition: 'GOOD' }), await cond({ ids: [99999], condition: 'LOST' }), await cond({ ids, condition: 'LOST' }, 'ekleyici')];
+      assert(r.map((x) => x.status).join() === '400,400,400,400,404,403', JSON.stringify(r.map((x) => x.data)));
+      assert(JSON.stringify(await list()) === before, 'kitap değişti');
+    });
+
+    await test('Toplu durum: kitaplar hasarlı/kayıp olur, her kitabın geçmişine yazılır, ödünç kaydı açık kalır', async () => {
+      const a = await cond({ ids: [ids[0], ids[1], ids[1]], condition: 'DAMAGED', note: ' Su aldı ' }, 'duzenleyici');
+      assert(a.status === 200 && a.data.updated === 2 && a.data.message === '2 kitabın durumu "Hasarlı" olarak güncellendi.', JSON.stringify(a.data));
+      const b = await cond({ ids: [ids[1], ids[2]], condition: 'LOST' });
+      assert(b.status === 200 && b.data.updated === 2, JSON.stringify(b.data));
+      const c = await cond({ ids: [ids[1], ids[2], ids[3]], condition: 'LOST' });
+      assert(c.data.updated === 1 && c.data.unchanged === 2 && c.data.message.includes('2 kitap zaten bu durumdaydı'), JSON.stringify(c.data));
+      assert((await conds()) === 'T-1:DAMAGED,T-2:LOST,T-3:LOST,T-4:LOST,T-5:GOOD,T-6:GOOD', await conds());
+      const h = (await app.call('GET', '/api/books/' + ids[1] + '/history')).data.conditionLogs;
+      assert(h.length === 2 && h.some((x) => x.fromCondition === 'GOOD' && x.toCondition === 'DAMAGED' && x.note === 'Su aldı' && x.username === 'duzenleyici') && h.some((x) => x.fromCondition === 'DAMAGED' && x.toCondition === 'LOST' && x.note === null), JSON.stringify(h));
+      assert((await list()).find((x) => x.barcode === 'T-1').status === 'LOANED' && (await app.call('GET', '/api/loans')).data.items[0].status !== 'RETURNED', 'ödünç kaydı değişti');
+      const l = await logs('BOOK_BULK_CONDITION');
+      assert(l.length === 3 && l[0].details.length === 1 && l[0].details[0].before === 'Sağlam' && l[0].details[0].after === 'Kayıp', JSON.stringify(l[0]));
+      assert((await cond({ ids: [ids[3]], condition: 'GOOD' })).status === 200, 'sağlam yapılamadı');
+    });
+
+    await test('Toplu silme: tüm yetkileri olan personel bile silemez (403), yalnızca yönetici siler', async () => {
+      const r = await del(ids, 'duzenleyici');
+      assert(r.status === 403 && (await list()).length === 6 && (await del([])).status === 400 && (await del([99999])).status === 404, JSON.stringify(r.data));
+    });
+
+    await test('Toplu silme: ödünçteki, hasarlı ve kayıp kitaplar atlanır, diğerleri Geri Dönüşüm Kutusuna gider ve geri yüklenebilir', async () => {
+      await cond({ ids: [ids[0]], condition: 'GOOD' }); // yalnız ödünçte olduğu için atlanmalı
+      const none = await del([ids[0], ids[1]]);
+      assert(none.status === 409 && (await list()).length === 6, JSON.stringify(none.data));
+      const r = await del([...ids, ids[5]]);
+      assert(r.status === 200 && r.data.deleted === 3 && r.data.skipped.map((s) => s.barcode + ':' + s.reason).sort().join() === 'T-1:Ödünç verildi,T-2:Kayıp,T-3:Kayıp', JSON.stringify(r.data));
+      assert(r.data.message === '3 kitap Geri Dönüşüm Kutusuna taşındı. 3 kitap ödünçte, hasarlı veya kayıp olduğu için silinmedi.', r.data.message);
+      assert((await list()).map((b) => b.barcode).sort().join() === 'T-1,T-2,T-3', 'kalan kitaplar');
+      const bin = (await app.call('GET', '/api/recycle-bin')).data.items;
+      assert(bin.map((b) => b.barcode).sort().join() === 'T-4,T-5,T-6' && bin.every((b) => b.shelfNumber === 'A1' && b.type.name === 'Roman' && b.archivedBy && b.archivedAt), JSON.stringify(bin));
+      const l = await logs('BOOK_BULK_DELETE');
+      assert(l.length === 1 && l[0].details.length === 3, JSON.stringify(l));
+      const back = await app.call('POST', '/api/recycle-bin/restore', { ids: bin.map((b) => b.id) });
+      assert(back.data.restored === 3 && (await list()).length === 6, JSON.stringify(back.data));
+    });
+
+    await test('5.000 kitapta toplu durum ve toplu silme eksiksiz çalışır, fazlası reddedilir', async () => {
+      const rows = Array.from({ length: 5000 }, (_, i) => ({ name: 'Çok ' + i, author: 'Yazar', barcode: 'C' + i, type: 'Roman', shelfNumber: 'B1' }));
+      const imp = await app.call('POST', '/api/books/import/confirm', { rows });
+      assert(imp.data.inserted === 5000, JSON.stringify(imp.data).slice(0, 300));
+      const many = [];
+      for (let p = 1; ; p++) {
+        const d = (await app.call('GET', '/api/books?shelf=B1&pageSize=100&page=' + p)).data;
+        many.push(...d.items.map((b) => b.id));
+        if (p >= d.totalPages) break;
+      }
+      assert(many.length === 5000, String(many.length));
+      const a = await cond({ ids: many, condition: 'DAMAGED' });
+      const b = await cond({ ids: many, condition: 'GOOD' });
+      assert(a.data.updated === 5000 && b.data.updated === 5000, JSON.stringify([a.data, b.data]).slice(0, 300));
+      const over = await del([...many, ids[4]]);
+      assert(over.status === 400, String(over.status));
+      const d = await del(many);
+      assert(d.status === 200 && d.data.deleted === 5000 && (await list()).length === 6, JSON.stringify(d.data).slice(0, 300));
+    });
+  } finally {
+    await app.stop();
+  }
+}
+
 // ---------------------------------------------------------------- Kitap türleri
 async function typeTests() {
   const app = new App('tur', 3981);
@@ -1059,7 +1146,7 @@ async function updateTests() {
 }
 
 console.log('Geçici test klasörü:', TMP);
-const ALL = { tur: typeTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, yillik: yearReportTests, guncelleme: updateTests };
+const ALL = { toplu: bulkTests, tur: typeTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, yillik: yearReportTests, guncelleme: updateTests };
 const wanted = process.argv.slice(2);
 const groups = Object.keys(ALL).filter((k) => !wanted.length || wanted.includes(k)).map((k) => ALL[k]);
 const results = await Promise.allSettled(groups.map((g) => g()));

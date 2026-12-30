@@ -20,6 +20,8 @@ export const ACTION_LABELS: Record<string, string> = {
   BOOK_SHELF: 'Raf Numarası Değiştirme',
   BOOK_BULK_SHELF: 'Toplu Raf Numarası Değiştirme',
   BOOK_BULK_TYPE: 'Toplu Tür Değiştirme',
+  BOOK_BULK_CONDITION: 'Toplu Kitap Durumu Değiştirme',
+  BOOK_BULK_DELETE: 'Toplu Kitap Silme',
   SHELF_CREATE: 'Raf Oluşturma',
   SHELF_UPDATE: 'Raf Düzenleme',
   SHELF_DELETE: 'Raf Silme',

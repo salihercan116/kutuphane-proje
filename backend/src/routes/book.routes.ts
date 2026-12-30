@@ -17,6 +17,8 @@ r.get('/export', wrap(c.exportBooks));
 r.get('/shelves', wrap(c.shelves));
 r.post('/bulk-shelf', canEdit, wrap(c.bulkShelf));
 r.post('/bulk-type', canEdit, wrap(c.bulkType));
+r.post('/bulk-condition', canEdit, wrap(c.bulkCondition));
+r.post('/bulk-delete', canDelete, wrap(c.bulkRemove));
 r.get('/import/template', canAdd, wrap(c.importTemplate));
 r.post('/import/preview', canAdd, excelUpload, wrap(c.importPreview));
 r.post('/import/confirm', canAdd, wrap(c.importConfirm));

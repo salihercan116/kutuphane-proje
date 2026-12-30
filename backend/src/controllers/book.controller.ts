@@ -6,6 +6,8 @@ import { generateReport } from '../services/report.service';
 import {
   bookInputSchema,
   bookListQuerySchema,
+  bulkConditionSchema,
+  bulkDeleteSchema,
   bulkShelfSchema,
   bulkTypeSchema,
   conditionChangeSchema,
@@ -61,6 +63,21 @@ export async function bulkType(req: Request, res: Response) {
   const { ids, typeId } = bulkTypeSchema.parse(req.body);
   const { typeName, ...result } = await books.bulkUpdateType(ids, typeId, req.user!.id);
   res.json({ ...result, message: `${result.updated} kitabın türü "${typeName}" olarak güncellendi.` });
+}
+
+export async function bulkCondition(req: Request, res: Response) {
+  const { ids, ...input } = bulkConditionSchema.parse(req.body);
+  const result = await books.bulkChangeCondition(ids, input, req.user!);
+  const label = CONDITION_LABEL[input.condition];
+  const same = result.unchanged ? ` ${result.unchanged} kitap zaten bu durumdaydı.` : '';
+  res.json({ ...result, message: `${result.updated} kitabın durumu "${label}" olarak güncellendi.${same}` });
+}
+
+/** Toplu silme = Geri Dönüşüm Kutusuna taşıma */
+export async function bulkRemove(req: Request, res: Response) {
+  const result = await books.bulkDeleteBooks(bulkDeleteSchema.parse(req.body).ids, req.user!);
+  const skipped = result.skipped.length ? ` ${result.skipped.length} kitap ödünçte, hasarlı veya kayıp olduğu için silinmedi.` : '';
+  res.json({ ...result, message: `${result.deleted} kitap Geri Dönüşüm Kutusuna taşındı.${skipped}` });
 }
 
 export async function changeCondition(req: Request, res: Response) {

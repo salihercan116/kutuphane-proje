@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, SlidersHorizontal, Tags, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { api, ApiError, download, qs } from '../services/api';
 import { fmtDate, fmtDateTime, fmtNumber } from '../services/format';
 import type { Book, BookCondition, BookDetail, BookType, ConditionLog, Loan, Paged } from '../types';
@@ -34,6 +34,9 @@ type Summary = { all: number; available: number; loaned: number; damaged: number
 type HistoryData = { book: Book; loans: Omit<Loan, 'book' | 'displayStatus'>[]; conditionLogs: ConditionLog[] };
 
 const COLS = 9;
+
+/** Kitabın silinmesini engelleyen durum; sunucu da aynı kuralı uygular */
+const deleteBlock = (b: Book) => (b.status === 'LOANED' ? 'Ödünç Verildi' : b.condition !== 'GOOD' ? CONDITION_LABEL[b.condition] : null);
 
 /**
  * KİTAPLARI GÖRÜNTÜLE — iki bölüm: tüm kitaplar ve ödünç verilen kitaplar (?sekme=odunc).
@@ -93,11 +96,13 @@ function BookList({ tabs }: { tabs: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState('');
 
-  // Toplu raf ve tür güncelleme
+  // Seçilen kitaplarla toplu işlemler
   const [selected, setSelected] = useState<Map<number, Book>>(new Map());
   const [bulkShelf, setBulkShelf] = useState('');
   const [bulkType, setBulkType] = useState('');
-  const [bulkConfirm, setBulkConfirm] = useState<'shelf' | 'type' | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState<'shelf' | 'type' | 'condition' | 'delete' | null>(null);
+  const [bulkCondition, setBulkCondition] = useState<BookCondition | ''>('');
+  const [bulkNote, setBulkNote] = useState('');
 
   const toast = useToast();
   const { shelves, noShelf, reload: reloadShelves } = useShelves();
@@ -254,20 +259,27 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       return n;
     });
 
+  const blocked = [...selected.values()].filter(deleteBlock);
   const bulkTypeName = types.find((t) => String(t.id) === bulkType)?.name ?? '';
   const doBulk = async () => {
     setBusy(true);
     try {
       const ids = [...selected.keys()];
-      const r =
+      const body =
         bulkConfirm === 'type'
-          ? await api.post<{ message: string }>('/api/books/bulk-type', { ids, typeId: Number(bulkType) })
-          : await api.post<{ message: string }>('/api/books/bulk-shelf', { ids, shelfNumber: bulkShelf.trim() });
+          ? { typeId: Number(bulkType) }
+          : bulkConfirm === 'condition'
+            ? { condition: bulkCondition, note: bulkNote.trim() || null }
+            : bulkConfirm === 'shelf'
+              ? { shelfNumber: bulkShelf.trim() }
+              : {};
+      const r = await api.post<{ message: string }>(`/api/books/bulk-${bulkConfirm}`, { ids, ...body });
       toast.success(r.message);
       setBulkConfirm(null);
       setSelected(new Map());
       setBulkShelf('');
       setBulkType('');
+      setBulkCondition('');
       refreshAll();
     } catch (e) {
       toast.error((e as Error).message);
@@ -455,16 +467,23 @@ function BookList({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
 
-      {/* Toplu tür ve raf güncelleme çubuğu */}
+      {/* Seçilen kitaplarla toplu işlemler */}
       {selected.size > 0 && (
         <div className="mb-4 p-3 border border-line rounded bg-subtle">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="text-13.5 font-semibold">{fmtNumber(selected.size)} kitap seçildi</div>
-            <button className="btn-secondary" onClick={() => setSelected(new Map())}>
-              <X size={16} /> Seçimi Temizle
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-secondary" onClick={() => setSelected(new Map())}>
+                <X size={16} /> Seçimi Temizle
+              </button>
+              {canDelete && (
+                <button className="btn-danger" onClick={() => setBulkConfirm('delete')}>
+                  <Trash2 size={16} /> Seçilenleri Sil
+                </button>
+              )}
+            </div>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
               <label className="label" htmlFor="bulk-type">Yeni tür</label>
               <div className="flex gap-2">
@@ -477,7 +496,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
                   ))}
                 </select>
                 <button className="btn-primary shrink-0" onClick={() => setBulkConfirm('type')} disabled={!bulkType}>
-                  <Tags size={16} /> Türü Güncelle
+                  Güncelle
                 </button>
               </div>
             </div>
@@ -486,7 +505,33 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               <div className="flex gap-2">
                 <ShelfInput id="bulk-shelf" value={bulkShelf} onChange={setBulkShelf} shelves={shelves} />
                 <button className="btn-primary shrink-0" onClick={() => setBulkConfirm('shelf')} disabled={!bulkShelf.trim()}>
-                  <Library size={16} /> Rafı Güncelle
+                  Güncelle
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="bulk-condition">Yeni kitap durumu</label>
+              <div className="flex gap-2">
+                <select
+                  id="bulk-condition"
+                  className="input min-w-0"
+                  value={bulkCondition}
+                  onChange={(e) => setBulkCondition(e.target.value as BookCondition | '')}
+                >
+                  <option value="">Durum seçin</option>
+                  <option value="DAMAGED">Hasarlı</option>
+                  <option value="LOST">Kayıp</option>
+                  <option value="GOOD">Sağlam</option>
+                </select>
+                <button
+                  className="btn-primary shrink-0"
+                  onClick={() => {
+                    setBulkNote('');
+                    setBulkConfirm('condition');
+                  }}
+                  disabled={!bulkCondition}
+                >
+                  Güncelle
                 </button>
               </div>
             </div>
@@ -533,7 +578,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
             )}
             {data?.items.length === 0 && <EmptyRow colSpan={COLS} text={filtered ? 'Aramanıza uygun kitap bulunamadı.' : 'Henüz kitap kaydı bulunmuyor.'} />}
             {data?.items.map((b) => {
-              const locked = b.status === 'LOANED' || b.condition !== 'GOOD';
+              const locked = !!deleteBlock(b);
               return (
                 <tr key={b.id} className={selected.has(b.id) ? 'bg-subtle' : ''}>
                   {canEdit && (
@@ -685,7 +730,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       />
 
       <ConfirmDialog
-        open={!!bulkConfirm}
+        open={bulkConfirm === 'type' || bulkConfirm === 'shelf'}
         title={bulkConfirm === 'type' ? 'Toplu Tür Güncelleme' : 'Toplu Raf Güncelleme'}
         busy={busy}
         confirmText={bulkConfirm === 'type' ? 'Türü Güncelle' : 'Rafı Güncelle'}
@@ -698,6 +743,70 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               {bulkConfirm === 'type' ? <b>{bulkTypeName}</b> : <b className="font-mono">{bulkShelf.trim()}</b>} olarak güncellenecek.
             </p>
             <p className="mt-2 text-muted">Kitapların diğer bilgileri ve ödünç durumları değişmez.</p>
+          </>
+        }
+      />
+
+      <ConfirmDialog
+        open={bulkConfirm === 'condition'}
+        title="Toplu Durum Güncelleme"
+        busy={busy}
+        confirmText="Durumu Güncelle"
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={doBulk}
+        message={
+          <>
+            <p>
+              Seçilen <b>{fmtNumber(selected.size)}</b> kitabın durumu <b>{bulkCondition && CONDITION_LABEL[bulkCondition]}</b> olarak güncellenecek.
+            </p>
+            <div className="mt-3">
+              <label className="label" htmlFor="bulk-note">
+                Açıklama <span className="text-muted font-normal">(isteğe bağlı)</span>
+              </label>
+              <input id="bulk-note" className="input" value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} maxLength={500} autoComplete="off" />
+            </div>
+            <p className="mt-3 text-muted">
+              {bulkCondition === 'GOOD' ? 'Sağlam kitaplar yeniden ödünç verilebilir.' : 'Hasarlı ve kayıp kitaplar ödünç verilemez ve silinemez.'} Ödünçteki
+              kitapların ödünç kaydı açık kalır.
+            </p>
+          </>
+        }
+      />
+
+      <ConfirmDialog
+        open={bulkConfirm === 'delete'}
+        title="Seçilen Kitapları Sil"
+        danger
+        busy={busy}
+        confirmText={blocked.length === selected.size ? 'Silinecek Kitap Yok' : 'Geri Dönüşüm Kutusuna Taşı'}
+        disabled={blocked.length === selected.size}
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={doBulk}
+        message={
+          <>
+            {blocked.length < selected.size && (
+              <p>
+                <b>{fmtNumber(selected.size - blocked.length)}</b> kitap Geri Dönüşüm Kutusuna taşınacak. Emin misiniz?
+              </p>
+            )}
+            {blocked.length > 0 && (
+              <div className="mt-3">
+                <Notice kind="warning">
+                  <b>{fmtNumber(blocked.length)}</b> kitap silinmeyecek; ödünçteki, hasarlı ve kayıp kitaplar silinemez:
+                  <ul className="mt-1 list-disc pl-5">
+                    {blocked.slice(0, 5).map((b) => (
+                      <li key={b.id}>
+                        {b.name} ({deleteBlock(b)})
+                      </li>
+                    ))}
+                    {blocked.length > 5 && <li>ve {fmtNumber(blocked.length - 5)} kitap daha</li>}
+                  </ul>
+                </Notice>
+              </div>
+            )}
+            {blocked.length < selected.size && (
+              <p className="mt-3 text-muted">Silinen kitapları Geri Dönüşüm Kutusu ekranından geri yükleyebilirsiniz.</p>
+            )}
           </>
         }
       />

@@ -2438,7 +2438,7 @@ async function v14Tests() {
     const rules = [
       ['POST', '/loans', V], ['POST', '/loans/bulk', V], ['POST', '/loans/999999/extend', V], ['POST', '/loans/return', A], ['PATCH', '/loans/999999', U],
       ['GET', '/loans', LOANS], ['GET', '/loans/overdue', LOANS],
-      ['POST', '/books', E], ['PUT', '/books/999999', D], ['DELETE', '/books/999999', NONE], ['POST', '/books/bulk-shelf', D], ['POST', '/books/bulk-type', D], ['POST', '/books/999999/condition', D],
+      ['POST', '/books', E], ['PUT', '/books/999999', D], ['DELETE', '/books/999999', NONE], ['POST', '/books/bulk-shelf', D], ['POST', '/books/bulk-type', D], ['POST', '/books/bulk-condition', D], ['POST', '/books/bulk-delete', NONE], ['POST', '/books/999999/condition', D],
       ['GET', '/books/import/template', E], ['POST', '/books/import/preview', E], ['POST', '/books/import/confirm', E],
       ['POST', '/shelves', D], ['PATCH', '/shelves/999999', D], ['DELETE', '/shelves/999999', D], ['GET', '/inventory', D], ['POST', '/inventory/999999/scan', D],
       ['GET', '/recycle-bin', NONE], ['POST', '/recycle-bin/restore', NONE], ['DELETE', '/recycle-bin/999999', NONE],

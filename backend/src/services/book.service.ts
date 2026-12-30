@@ -417,6 +417,44 @@ export async function deleteBook(id: number, user: ActingUser) {
   });
 }
 
+/**
+ * Seçilen kitapları topluca Geri Dönüşüm Kutusuna taşır. Tekli silmenin kuralları geçerlidir:
+ * ödünçteki, hasarlı veya kayıp kitaplar atlanır ve nedeniyle birlikte döner.
+ */
+export async function bulkDeleteBooks(ids: number[], user: ActingUser) {
+  const unique = [...new Set(ids)];
+  return prisma.$transaction(
+    async (tx) => {
+      const books = await tx.book.findMany({
+        where: { id: { in: unique }, isArchived: false },
+        select: { id: true, name: true, barcode: true, status: true, condition: true },
+      });
+      if (!books.length) throw notFound('Seçilen kitaplar bulunamadı.');
+      const onLoan = new Set((await tx.loan.findMany({ where: { status: 'ACTIVE' }, select: { bookId: true } })).map((l) => l.bookId));
+      const removable: typeof books = [];
+      const skipped: { id: number; name: string; barcode: string; reason: string }[] = [];
+      for (const b of books) {
+        const reason =
+          b.status === 'LOANED' || onLoan.has(b.id) ? 'Ödünç verildi' : b.condition !== 'GOOD' ? CONDITION_LABEL[b.condition as BookCondition] : null;
+        if (reason) skipped.push({ ...bookRef(b), reason });
+        else removable.push(b);
+      }
+      if (!removable.length) throw conflict('Seçilen kitaplar silinemedi. Ödünçteki, hasarlı veya kayıp kitaplar silinemez.', { skipped });
+      const moved = await tx.book.updateMany({
+        where: { id: { in: removable.map((b) => b.id) }, isArchived: false },
+        data: { isArchived: true, archivedAt: new Date(), archivedById: user.id, archivedBy: user.username },
+      });
+      if (moved.count !== removable.length) throw conflict('Kitaplar silinemedi. Lütfen listeyi yenileyip tekrar deneyin.');
+      await logActivity(user.id, 'BOOK_BULK_DELETE', `Toplu silme: ${moved.count} kitap geri dönüşüm kutusuna taşındı.`, tx, {
+        username: user.username,
+        details: removable.map((b) => ({ field: `${b.name} (${b.barcode})`, before: 'Kütüphanede', after: 'Geri Dönüşüm Kutusunda' })),
+      });
+      return { deleted: moved.count, skipped, notFound: unique.length - books.length };
+    },
+    { timeout: 60000 },
+  );
+}
+
 // ---------------- Geri Dönüşüm Kutusu ----------------
 
 /** Kalıcı silmeyi engelleyen geçmiş kayıtlar */
@@ -587,6 +625,41 @@ export async function changeCondition(
     return updated;
   };
   return txArg ? run(txArg) : prisma.$transaction(run);
+}
+
+/** Seçilen kitapların fiziksel durumunu topluca değiştirir; her kitabın durum geçmişine ayrı kayıt yazılır. Ödünç kayıtları değişmez. */
+export async function bulkChangeCondition(ids: number[], input: { condition: BookCondition; note: string | null }, user: ActingUser) {
+  const unique = [...new Set(ids)];
+  return prisma.$transaction(
+    async (tx) => {
+      const books = await tx.book.findMany({
+        where: { id: { in: unique }, isArchived: false },
+        select: { id: true, name: true, barcode: true, condition: true },
+      });
+      if (!books.length) throw notFound('Seçilen kitaplar bulunamadı.');
+      const changed = books.filter((b) => b.condition !== input.condition);
+      const after = CONDITION_LABEL[input.condition];
+      if (!changed.length) throw badRequest(`Seçilen kitaplar zaten "${after}" durumunda.`);
+      await tx.book.updateMany({ where: { id: { in: changed.map((b) => b.id) } }, data: { condition: input.condition } });
+      await tx.bookConditionLog.createMany({
+        data: changed.map((b) => ({
+          bookId: b.id,
+          fromCondition: b.condition,
+          toCondition: input.condition,
+          note: input.note,
+          userId: user.id,
+          username: user.username,
+          source: 'MANUAL',
+        })),
+      });
+      await logActivity(user.id, 'BOOK_BULK_CONDITION', `Toplu durum güncellemesi: ${changed.length} kitabın durumu ${after} olarak değiştirildi.`, tx, {
+        username: user.username,
+        details: changed.map((b) => ({ field: `${b.name} (${b.barcode})`, before: CONDITION_LABEL[b.condition as BookCondition], after })),
+      });
+      return { updated: changed.length, unchanged: books.length - changed.length, notFound: unique.length - books.length };
+    },
+    { timeout: 60000 },
+  );
 }
 
 export async function bookHistory(id: number) {

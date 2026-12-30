@@ -73,6 +73,8 @@ interface ConfirmProps {
   open: boolean;
   title: string;
   message: ReactNode;
+  /** Onaylanacak bir şey yoksa onay düğmesi kapalıdır */
+  disabled?: boolean;
   confirmText: string;
   danger?: boolean;
   busy?: boolean;
@@ -80,7 +82,7 @@ interface ConfirmProps {
   onClose: () => void;
 }
 
-export function ConfirmDialog({ open, title, message, confirmText, danger, busy, onConfirm, onClose }: ConfirmProps) {
+export function ConfirmDialog({ open, title, message, confirmText, danger, busy, disabled, onConfirm, onClose }: ConfirmProps) {
   return (
     <Modal
       open={open}
@@ -92,7 +94,7 @@ export function ConfirmDialog({ open, title, message, confirmText, danger, busy,
           <button className="btn-secondary" onClick={onClose} disabled={busy}>
             Vazgeç
           </button>
-          <button className={danger ? 'btn-danger-solid' : 'btn-primary'} onClick={onConfirm} disabled={busy} autoFocus>
+          <button className={danger ? 'btn-danger-solid' : 'btn-primary'} onClick={onConfirm} disabled={busy || disabled} autoFocus>
             {busy ? 'İşleniyor...' : confirmText}
           </button>
         </>
