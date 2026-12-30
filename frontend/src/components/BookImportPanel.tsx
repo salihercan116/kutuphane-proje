@@ -4,7 +4,7 @@ import { api, download } from '../services/api';
 import { fmtNumber } from '../services/format';
 import type { ImportRow } from '../types';
 import { useToast } from './Toast';
-import { Notice, ShelfText } from './ui';
+import { Notice } from './ui';
 import { TableWrap } from './TableWrap';
 
 interface Preview {
@@ -59,7 +59,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
 
   const doConfirm = async () => {
     if (!preview) return;
-    const rows = preview.rows.filter((r) => r.valid).map(({ name, author, barcode, shelfNumber }) => ({ name, author, barcode, shelfNumber: shelfNumber || null }));
+    const rows = preview.rows.filter((r) => r.valid).map(({ name, author, barcode, shelfNumber, type }) => ({ name, author, barcode, shelfNumber, type }));
     if (!rows.length) return;
     setBusy('confirm');
     setError('');
@@ -90,8 +90,8 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
         <div className="px-4 pb-4 pt-1 border-t border-line space-y-4">
           <ol className="text-13 text-muted list-decimal pl-5 space-y-0.5 pt-3">
             <li>
-              Örnek Excel şablonunu indirin ve kitapları "Kitap Adı", "Yazar Adı", "Kitap Barkod Kodu" ve isteğe bağlı "Raf Numarası" sütunlarına girin.
-              Raf Numarası sütunu olmayan eski şablonlar da kabul edilir.
+              Örnek Excel şablonunu indirin ve kitapları "Kitap Adı", "Yazar Adı", "Kitap Barkod Kodu", "Tür" ve "Raf Numarası" sütunlarına girin. Bütün
+              sütunlar zorunludur; listede olmayan tür ve raflar otomatik eklenir.
             </li>
             <li>Dosyayı seçip "Önizle" butonuna basın. Hatalı satırlar listelenir, kayıt yapılmaz.</li>
             <li>Önizlemeyi kontrol edip "Geçerli Kitapları Ekle" butonuna basın.</li>
@@ -153,6 +153,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                       <th>Kitap Adı</th>
                       <th>Yazar Adı</th>
                       <th>Barkod</th>
+                      <th>Tür</th>
                       <th>Raf Numarası</th>
                       <th>Durum</th>
                     </tr>
@@ -160,7 +161,7 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                   <tbody>
                     {rows.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="text-center text-muted py-6">
+                        <td colSpan={7} className="text-center text-muted py-6">
                           Gösterilecek satır yok.
                         </td>
                       </tr>
@@ -171,9 +172,8 @@ export function BookImportPanel({ onImported }: { onImported: () => void }) {
                         <td>{r.name || <span className="text-muted">—</span>}</td>
                         <td>{r.author || <span className="text-muted">—</span>}</td>
                         <td className="font-mono">{r.barcode || <span className="text-muted">—</span>}</td>
-                        <td className="whitespace-nowrap">
-                          <ShelfText shelf={r.shelfNumber || null} />
-                        </td>
+                        <td>{r.type || <span className="text-muted">—</span>}</td>
+                        <td className="font-mono whitespace-nowrap">{r.shelfNumber || <span className="text-muted">—</span>}</td>
                         <td className={r.valid ? 'text-success' : 'text-danger'}>{r.valid ? 'Geçerli' : r.errors.join(', ')}</td>
                       </tr>
                     ))}

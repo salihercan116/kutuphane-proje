@@ -131,6 +131,7 @@ export async function buildImportTemplate(): Promise<Buffer> {
     { header: 'Kitap Adı', key: 'name', width: 45 },
     { header: 'Yazar Adı', key: 'author', width: 30 },
     { header: 'Kitap Barkod Kodu', key: 'barcode', width: 24, style: { numFmt: '@' } },
+    { header: 'Tür', key: 'type', width: 20 },
     { header: 'Raf Numarası', key: 'shelfNumber', width: 16, style: { numFmt: '@' } },
   ];
   const header = ws.getRow(1);
@@ -142,7 +143,7 @@ export async function buildImportTemplate(): Promise<Buffer> {
   // Barkod ve raf sütunlarını metin biçiminde hazırla (baştaki sıfırlar korunur)
   for (let r = 2; r <= 3000; r++) {
     ws.getCell(`C${r}`).numFmt = '@';
-    ws.getCell(`D${r}`).numFmt = '@';
+    ws.getCell(`E${r}`).numFmt = '@';
   }
   ws.views = [{ state: 'frozen', ySplit: 1 }];
 
@@ -152,12 +153,12 @@ export async function buildImportTemplate(): Promise<Buffer> {
     'TOPLU KİTAP EKLEME ŞABLONU',
     '',
     '1. Kitapları "Kitaplar" sayfasına, 2. satırdan başlayarak giriniz.',
-    '2. Kitap Adı, Yazar Adı ve Kitap Barkod Kodu alanlarının tamamı zorunludur.',
-    '3. Raf Numarası isteğe bağlıdır (ör. 1, A1, B-05, RAF-12). Boş bırakılırsa kitap "Raf Belirtilmemiş" olarak kaydedilir.',
+    '2. Bütün sütunlar zorunludur: Kitap Adı, Yazar Adı, Kitap Barkod Kodu, Tür ve Raf Numarası. Eksik bilgisi olan satır eklenmez.',
+    '3. Tür örnekleri: Roman, Hikâye, Şiir, Tarih. Listede olmayan tür otomatik eklenir. Raf numarası örnekleri: 1, A1, B-05, RAF-12.',
     '4. Barkod ve raf sütunları metin biçimindedir; baştaki sıfırlar korunur (ör. 000123).',
     '5. Aynı barkod dosyada birden fazla kez veya sistemde kayıtlıysa o satır eklenmez.',
     '6. Aynı ad ve yazara sahip kitaplar farklı barkodlarla eklenebilir.',
-    '7. Sütun başlıklarını değiştirmeyiniz. Raf Numarası sütunu olmayan eski şablonlar da kabul edilir.',
+    '7. Sütun başlıklarını değiştirmeyiniz. Eski şablon kullanıyorsanız Tür ve Raf Numarası sütunlarını ekleyiniz.',
   ].forEach((t, i) => {
     const c = help.getCell(`A${i + 1}`);
     c.value = t;

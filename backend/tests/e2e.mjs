@@ -28,6 +28,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 const results = [];
 let cookie = '';
+/** Tür ve raf zorunludur; bunları sınamayan testlerin kitaplarına call() bu türü ve "GENEL" rafını ekler */
+let defaultType = 0;
 
 function record(name, ok, info = '') {
   results.push({ name, ok, info });
@@ -53,6 +55,8 @@ function assert(cond, msg) {
 }
 
 async function call(method, url, body, opts = {}) {
+  if (!opts.raw && method === 'POST' && url === '/api/books') body = { typeId: defaultType, shelfNumber: 'GENEL', ...body };
+  if (!opts.raw && method === 'PUT' && /^\/api\/books\/\d+$/.test(url)) body = { typeId: defaultType, ...body };
   const headers = { Accept: 'application/json' };
   if (!opts.noCsrf) headers['X-Requested-With'] = 'XMLHttpRequest';
   if (cookie && !opts.noCookie) headers.Cookie = cookie;
@@ -73,7 +77,15 @@ async function call(method, url, body, opts = {}) {
   return { status: res.status, data, headers: res.headers };
 }
 
-async function makeXlsx(rows, { header = ['Kitap Adı', 'Yazar Adı', 'Kitap Barkod Kodu'], numericBarcodes = [] } = {}) {
+async function makeXlsx(rows, { header = ['Kitap Adı', 'Yazar Adı', 'Kitap Barkod Kodu'], numericBarcodes = [], raw = false } = {}) {
+  // Zorunlu Tür ve Raf Numarası sütunları testte yazılmadıysa eklenir (raw: olduğu gibi bırakılır)
+  if (!raw) {
+    for (const [column, value] of [['Tür', 'Genel'], ['Raf Numarası', 'GENEL']]) {
+      if (header.includes(column)) continue;
+      header = [...header, column];
+      rows = rows.map((r) => [...r, value]);
+    }
+  }
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Kitaplar');
   ws.addRow(header);
@@ -85,6 +97,15 @@ async function makeXlsx(rows, { header = ['Kitap Adı', 'Yazar Adı', 'Kitap Bar
     }
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Raf zorunlu olmadan önce kaydedilmiş kitap: rafı veritabanında boşaltılır */
+async function clearShelf(id) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(DB);
+  db.exec('PRAGMA busy_timeout = 5000');
+  db.prepare('UPDATE "Books" SET "shelfNumber" = NULL WHERE "id" = ?').run(id);
+  db.close();
 }
 
 function xlsxForm(buf, name = 'kitaplar.xlsx') {
@@ -175,6 +196,7 @@ async function main() {
     });
 
     // ---------------- Kitaplar ----------------
+    defaultType = (await call('POST', '/api/types', { name: 'Genel' })).data.type.id;
     let book1;
     await test('Yeni kitap kaydı (baştaki sıfırlar korunur)', async () => {
       const r = await call('POST', '/api/books', { name: 'Çalıkuşu', author: 'Reşat Nuri Güntekin', barcode: '000123' });
@@ -206,9 +228,9 @@ async function main() {
       assert(nf.status === 404 && /bulunamadı/.test(nf.data.message), 'olmayan barkod 404 değil');
     });
     await test('Kitap düzenleme', async () => {
-      const r = await call('PUT', `/api/books/${book2.id}`, { name: 'Çalıkuşu (2. Nüsha)', author: 'Reşat Nuri Güntekin', barcode: '000124' });
+      const r = await call('PUT', `/api/books/${book2.id}`, { name: 'Çalıkuşu (2. Nüsha)', author: 'Reşat Nuri Güntekin', barcode: '000124', shelfNumber: 'GENEL' });
       assert(r.status === 200 && r.data.book.name === 'Çalıkuşu (2. Nüsha)', 'güncellenmedi');
-      const dup = await call('PUT', `/api/books/${book2.id}`, { name: 'X', author: 'Y', barcode: '000123' });
+      const dup = await call('PUT', `/api/books/${book2.id}`, { name: 'X', author: 'Y', barcode: '000123', shelfNumber: 'GENEL' });
       assert(dup.status === 409, 'başka kitabın barkoduna değiştirilebildi');
     });
     await call('POST', '/api/books', { name: 'Sefiller', author: 'Victor Hugo', barcode: 'B-0001' });
@@ -359,7 +381,7 @@ async function main() {
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(r.data);
       const h = wb.worksheets[0].getRow(1).values.slice(1);
-      assert(h.join('|') === 'Kitap Adı|Yazar Adı|Kitap Barkod Kodu|Raf Numarası', h.join('|'));
+      assert(h.join('|') === 'Kitap Adı|Yazar Adı|Kitap Barkod Kodu|Tür|Raf Numarası', h.join('|'));
     });
     await test('Hatalı Excel verilerinin tespit edilmesi', async () => {
       const buf = await makeXlsx(
@@ -508,10 +530,31 @@ async function main() {
       }
       return list.map((l) => `${l[1]}→${l[3]}`).join(', ');
     });
-    await test('Raf numarası girilmeyen kitap "Raf Belirtilmemiş" (boş) kaydedilir', async () => {
-      const r = await call('POST', '/api/books', { name: 'Rafsız Kitap', author: 'Raf Yazarı', barcode: 'RAF-T-007', shelfNumber: '   ' });
-      assert(r.status === 201 && r.data.book.shelfNumber === null, JSON.stringify(r.data));
-      shelfBooks['RAF-T-007'] = r.data.book;
+    await test('Tür ve raf numarası zorunludur: boş, null veya gönderilmemiş değerle ekleme, düzenleme ve toplu taşıma reddedilir', async () => {
+      const base = { name: 'Rafsız Kitap', author: 'Raf Yazarı', barcode: 'RAF-T-007' };
+      const b = shelfBooks['RAF-T-001'];
+      const send = (method, extra) =>
+        call(method, method === 'POST' ? '/api/books' : '/api/books/' + b.id, { ...(method === 'POST' ? base : { name: b.name, author: b.author, barcode: b.barcode }), ...extra }, { raw: true });
+      for (const method of ['POST', 'PUT']) {
+        for (const shelf of [{}, { shelfNumber: null }, { shelfNumber: '' }, { shelfNumber: '   ' }]) {
+          const r = await send(method, { typeId: defaultType, ...shelf });
+          assert(r.status === 400 && r.data.message === 'Raf numarası zorunludur.', method + JSON.stringify([shelf, r.data]));
+        }
+        for (const type of [{}, { typeId: null }, { typeId: '' }, { typeId: 0 }]) {
+          const r = await send(method, { shelfNumber: 'A1', ...type });
+          assert(r.status === 400 && r.data.message === 'Tür seçimi zorunludur.', method + JSON.stringify([type, r.data]));
+        }
+        assert((await send(method, { shelfNumber: 'A1', typeId: 999999 })).status === 400, 'olmayan tür');
+      }
+      assert((await call('GET', '/api/books/barcode/RAF-T-007')).status === 404, 'eksik kitap kaydedildi');
+      const same = (await call('GET', '/api/books/' + b.id)).data;
+      assert(same.shelfNumber === '1' && same.type.name === 'Genel', 'reddedilen düzenleme kaydedildi');
+      assert((await call('POST', '/api/books/bulk-shelf', { ids: [b.id], shelfNumber: null })).status === 400, 'toplu raf kaldırma');
+      // Zorunluluktan önce rafsız kaydedilmiş kitap listelenmeye devam eder
+      const old = await call('POST', '/api/books', base);
+      assert(old.status === 201, JSON.stringify(old.data));
+      await clearShelf(old.data.book.id);
+      shelfBooks['RAF-T-007'] = old.data.book;
     });
     await test('Geçersiz raf numarası reddedilir', async () => {
       const r1 = await call('POST', '/api/books', { name: 'X', author: 'Y', barcode: 'RAF-T-BAD', shelfNumber: 'A1<b>' });
@@ -543,12 +586,10 @@ async function main() {
       assert(od[0] === 'RAF-12' && od[od.length - 1] === null, 'azalan (rafsız sonda): ' + od.join(','));
       return 'artan: ' + order.join(', ');
     });
-    await test('Düzenleme ekranında raf değiştirme; raf gönderilmezse değişmez', async () => {
+    await test('Düzenleme ekranında raf değiştirme', async () => {
       const b = shelfBooks['RAF-T-001'];
       const r = await call('PUT', '/api/books/' + b.id, { name: b.name, author: b.author, barcode: b.barcode, shelfNumber: 'c-3' });
       assert(r.status === 200 && r.data.book.shelfNumber === 'C-3', JSON.stringify(r.data));
-      const r2 = await call('PUT', '/api/books/' + b.id, { name: b.name + ' (2)', author: b.author, barcode: b.barcode });
-      assert(r2.data.book.shelfNumber === 'C-3', 'raf korunmadı: ' + r2.data.book.shelfNumber);
       const r3 = await call('PUT', '/api/books/' + b.id, { name: b.name, author: b.author, barcode: b.barcode, shelfNumber: '1' });
       assert(r3.data.book.shelfNumber === '1', 'geri alınamadı');
       const d = await call('GET', '/api/books/' + b.id);
@@ -561,42 +602,45 @@ async function main() {
       const z = await call('GET', '/api/books?shelf=Z9');
       assert(z.data.total === 3, 'Z9 sayısı ' + z.data.total);
       const back = await call('POST', '/api/books/bulk-shelf', { ids: ids.slice(0, 2), shelfNumber: 'A1' });
-      const clear = await call('POST', '/api/books/bulk-shelf', { ids: ids.slice(2), shelfNumber: null });
-      assert(back.data.updated === 2 && clear.data.updated === 1, 'geri alma');
+      await clearShelf(ids[2]);
+      assert(back.data.updated === 2, 'geri alma');
       const empty = await call('POST', '/api/books/bulk-shelf', { ids: [], shelfNumber: 'A1' });
       assert(empty.status === 400, 'boş seçim kabul edildi');
       return r.data.message;
     });
-    await test('Excel içe aktarma: Raf Numarası sütunu (yeni şablon) + eski şablon uyumu', async () => {
+    await test('Excel içe aktarma: Tür ve Raf Numarası zorunlu, yeni tür otomatik eklenir, eski şablon satırları nedeniyle birlikte reddedilir', async () => {
       const buf = await makeXlsx(
         [
-          ['Excel Raf Kitabı 1', 'Yazar E', 'XR-001', 'd-1'],
-          ['Excel Raf Kitabı 2', 'Yazar E', 'XR-002', ''],
-          ['Excel Raf Kitabı 3', 'Yazar E', 'XR-003', 'A1'],
-          ['Excel Raf Hatalı', 'Yazar E', 'XR-004', 'A1<>'],
+          ['Excel Raf Kitabı 1', 'Yazar E', 'XR-001', 'Gezi', 'd-1'],
+          ['Excel Raf Kitabı 2', 'Yazar E', 'XR-002', 'GENEL', ''],
+          ['Excel Raf Kitabı 3', 'Yazar E', 'XR-003', 'GENEL', 'A1'],
+          ['Excel Raf Hatalı', 'Yazar E', 'XR-004', 'Genel', 'A1<>'],
+          ['Excel Türsüz', 'Yazar E', 'XR-005', '', 'A1'],
         ],
-        { header: ['Kitap Adı', 'Yazar Adı', 'Kitap Barkod Kodu', 'Raf Numarası'] },
+        { header: ['Kitap Adı', 'Yazar Adı', 'Kitap Barkod Kodu', 'Kitap Türü', 'Raf Numarası'], raw: true },
       );
       const p = await call('POST', '/api/books/import/preview', xlsxForm(buf));
-      assert(p.status === 200 && p.data.summary.valid === 3 && p.data.summary.invalid === 1, JSON.stringify(p.data.summary));
+      assert(p.status === 200 && p.data.summary.valid === 2 && p.data.summary.invalid === 3, JSON.stringify(p.data));
+      assert(p.data.rows[1].errors.join() === 'Raf numarası eksik' && p.data.rows[4].errors.join() === 'Tür eksik', JSON.stringify(p.data.rows));
       assert(p.data.rows[0].shelfNumber === 'D-1', 'önizleme rafı ' + p.data.rows[0].shelfNumber);
-      const c = await call('POST', '/api/books/import/confirm', { rows: p.data.rows.filter((x) => x.valid) });
-      assert(c.data.inserted === 3, 'eklenen ' + c.data.inserted);
+      const c = await call('POST', '/api/books/import/confirm', { rows: p.data.rows });
+      assert(c.data.inserted === 2 && c.data.skippedCount === 3, 'eklenen ' + c.data.inserted);
       const b1 = await call('GET', '/api/books/barcode/XR-001');
-      const b2 = await call('GET', '/api/books/barcode/XR-002');
-      assert(b1.data.shelfNumber === 'D-1' && b2.data.shelfNumber === null, 'kaydedilen raf');
+      const b3 = await call('GET', '/api/books/barcode/XR-003');
+      assert(b1.data.shelfNumber === 'D-1' && b1.data.type.name === 'Gezi' && b3.data.type.id === defaultType, 'kaydedilen raf ve tür');
+      const types = (await call('GET', '/api/types')).data.items.map((t) => t.name).join();
+      assert(types === 'Genel,Gezi', 'türler: ' + types);
       // Eski 3 sütunlu şablon
-      const old = await makeXlsx([['Eski Şablon Kitabı', 'Yazar E', 'XR-OLD']]);
+      const old = await makeXlsx([['Eski Şablon Kitabı', 'Yazar E', 'XR-OLD']], { raw: true });
       const po = await call('POST', '/api/books/import/preview', xlsxForm(old));
-      assert(po.data.summary.valid === 1 && po.data.rows[0].shelfNumber === '', 'eski şablon');
+      assert(po.data.summary.valid === 0 && po.data.rows[0].errors.join() === 'Tür eksik,Raf numarası eksik', JSON.stringify(po.data));
       const co = await call('POST', '/api/books/import/confirm', { rows: po.data.rows });
-      assert(co.data.inserted === 1, 'eski şablon eklenmedi');
-      return '4 sütun: 3 eklendi, 1 hatalı raf; 3 sütunlu eski şablon çalışıyor';
+      assert(co.data.inserted === 0, 'eksik bilgili satır eklendi');
     });
     await test('Ayrıntılı envanter raporu (Raf Numarası + Kitap Durumu), MEB raporu değişmedi', async () => {
       const { header, rows } = await reportRows('/api/reports?type=inventory');
       assert(header.join('|') === 'Sıra No|Kitap Adı|Yazar Adı|Kitap Barkod Kodu|Raf Numarası|Kitap Durumu', header.join('|'));
-      const xr = rows.find((r) => r['Kitap Barkod Kodu'] === 'XR-002');
+      const xr = rows.find((r) => r['Kitap Barkod Kodu'] === 'RAF-T-007');
       assert(xr && xr['Raf Numarası'] === 'Raf Belirtilmemiş', 'rafsız etiket');
       const a1 = await reportRows('/api/reports?type=inventory&shelf=A1');
       assert(a1.rows.length === 3 && a1.rows.every((r) => r['Raf Numarası'] === 'A1'), 'raf filtresi ' + a1.rows.length);
@@ -685,7 +729,7 @@ async function main() {
       assert(l.data.status === 'ACTIVE', 'ödünç kaydı kapandı');
       const bad = await call('POST', `/api/books/${b.id}/condition`, { condition: 'AVAILABLE' });
       assert(bad.status === 400, 'ödünç durumu condition ile değişti');
-      const put = await call('PUT', '/api/books/' + b.id, { name: b.name, author: b.author, barcode: b.barcode, status: 'AVAILABLE' });
+      const put = await call('PUT', '/api/books/' + b.id, { name: b.name, author: b.author, barcode: b.barcode, shelfNumber: b.shelfNumber, status: 'AVAILABLE' });
       const after = await call('GET', '/api/books/' + b.id);
       assert(put.status === 200 && after.data.status === 'LOANED', 'ödünç durumu düzenleme ile değişti');
       const ret = await call('POST', '/api/loans/return', { loanId: loan.data.loan.id });
@@ -1047,7 +1091,7 @@ async function advancedTests(getServerLog) {
       ['cl', 'Çalıkuşu', 'Reşat Nuri Güntekin', 'TR-00421', 'T1'],
       ['ist', 'İSTANBUL HATIRASI', 'Ahmet Ümit', 'TR-10042', 'T2'],
       ['sg', 'Şeker Portakalı', 'José Mauro de Vasconcelos', '0000777', 'T2'],
-      ['ig', 'Iğdır Öyküleri', 'Ömer Seyfettin', 'IG-1', null],
+      ['ig', 'Iğdır Öyküleri', 'Ömer Seyfettin', 'IG-1', 'T3'],
     ];
     for (const [key, name, author, barcode, shelfNumber] of list) {
       const r = await call('POST', '/api/books', { name, author, barcode, shelfNumber });
@@ -2163,7 +2207,7 @@ async function v13Tests(getServerLog) {
     const r = await call('GET', '/api/reports/school-year?year=2023');
     assert(r.data.topReaders.map((x) => `${x.name}/${x.count}`).join() === 'Kerem Geçmiş/3,Defne Geçmiş/1', JSON.stringify(r.data.topReaders));
     assert(r.data.summary.totalBooks === 3 && r.data.summary.totalMembers === 2, JSON.stringify(r.data.summary));
-    assert(JSON.stringify(r.data.types) === '[{"name":"Tür Belirtilmemiş","count":4}]', JSON.stringify(r.data.types));
+    assert(JSON.stringify(r.data.types) === '[{"name":"Genel","count":4}]', JSON.stringify(r.data.types));
     assert(r.data.notes.some((n) => /yetkisiz kişilerle paylaşmayın/.test(n)), 'uyarı notu');
     const c = await call('GET', '/api/reports/school-year?from=2023-09-01&to=2024-06-30');
     assert(c.data.summary.loans === 4 && !/Kerem|Defne|Geçmiş|HS-100|hs-100|HS-200/.test(JSON.stringify(c.data)), 'özel aralıkta öğrenci bilgisi var');
@@ -2394,7 +2438,7 @@ async function v14Tests() {
     const rules = [
       ['POST', '/loans', V], ['POST', '/loans/bulk', V], ['POST', '/loans/999999/extend', V], ['POST', '/loans/return', A], ['PATCH', '/loans/999999', U],
       ['GET', '/loans', LOANS], ['GET', '/loans/overdue', LOANS],
-      ['POST', '/books', E], ['PUT', '/books/999999', D], ['DELETE', '/books/999999', NONE], ['POST', '/books/bulk-shelf', D], ['POST', '/books/999999/condition', D],
+      ['POST', '/books', E], ['PUT', '/books/999999', D], ['DELETE', '/books/999999', NONE], ['POST', '/books/bulk-shelf', D], ['POST', '/books/bulk-type', D], ['POST', '/books/999999/condition', D],
       ['GET', '/books/import/template', E], ['POST', '/books/import/preview', E], ['POST', '/books/import/confirm', E],
       ['POST', '/shelves', D], ['PATCH', '/shelves/999999', D], ['DELETE', '/shelves/999999', D], ['GET', '/inventory', D], ['POST', '/inventory/999999/scan', D],
       ['GET', '/recycle-bin', NONE], ['POST', '/recycle-bin/restore', NONE], ['DELETE', '/recycle-bin/999999', NONE],
@@ -2496,11 +2540,11 @@ async function v14Tests() {
   });
 }
 
-/** Kategori/tür ve e-posta yedekleme değişikliklerini geri alır (sürüm 1.6) */
+/** Tür, e-posta yedekleme ve yıllık rapor değişikliklerini geri alır (sürüm 1.6) */
 function dropV17(db) {
-  db.exec('DROP INDEX "Books_categoryId_idx"; DROP INDEX "Books_typeId_idx"; ALTER TABLE "Books" DROP COLUMN "typeId"; ALTER TABLE "Books" DROP COLUMN "categoryId";');
-  db.exec('DROP TABLE "CategoryTypes"; DROP TABLE "Categories"; DROP TABLE "MailSettings"; DROP TABLE "yillik_raporlar";');
-  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name IN ('20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar')`);
+  db.exec('DROP INDEX "Books_typeId_idx"; ALTER TABLE "Books" DROP COLUMN "typeId";');
+  db.exec('DROP TABLE "BookTypes"; DROP TABLE "MailSettings"; DROP TABLE "yillik_raporlar";');
+  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name IN ('20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar', '20270101000000_tek_tur')`);
 }
 
 /** Ekleme/düzenleme ayrımını geri alır: tek "kitap_yonetimi" sütunu kalır (sürüm 1.4 ve 1.5) */

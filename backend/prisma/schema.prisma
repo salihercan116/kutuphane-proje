@@ -22,13 +22,11 @@ model Book {
   barcode    String
   /// Ödünç durumu: AVAILABLE = Kütüphanede, LOANED = Ödünç Verildi (yalnızca ödünç/iade işlemleri değiştirir)
   status     String   @default("AVAILABLE")
-  /// Raf numarası (metin, büyük harfe çevrilmiş; ör. "A1", "B-05"). NULL = Raf Belirtilmemiş
+  /// Raf numarası (metin, büyük harfe çevrilmiş; ör. "A1", "B-05"). Kayıtta zorunlu; NULL yalnızca eski kayıtlarda = Raf Belirtilmemiş
   shelfNumber String?
-  /// Kategori ve o kategoriye ait tür (ikisi de isteğe bağlı; NULL = belirtilmemiş)
-  categoryId Int?
-  category   Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  /// Kitap türü. Kayıtta zorunlu; NULL yalnızca eski kayıtlarda = belirtilmemiş
   typeId     Int?
-  type       CategoryType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  type       BookType? @relation(fields: [typeId], references: [id], onDelete: Restrict)
   /// Fiziksel durum: GOOD = Sağlam, DAMAGED = Hasarlı, LOST = Kayıp (ödünç durumundan ayrı alan)
   condition  String   @default("GOOD")
   /// true = Geri Dönüşüm Kutusunda (aktif envanterde görünmez, ödünç verilemez, sayıma girmez)
@@ -54,36 +52,21 @@ model Book {
   @@index([createdAt])
   @@index([shelfNumber])
   @@index([condition])
-  @@index([categoryId])
   @@index([typeId])
   @@map("Books")
 }
 
-/// Kitap kategorisi (ör. Edebiyat, Tarih)
-model Category {
-  id        Int            @id @default(autoincrement())
+/// Kitap türü (ör. Roman, Hikâye, Şiir, Tarih)
+model BookType {
+  id        Int      @id @default(autoincrement())
   name      String
   /// Türkçe ve büyük/küçük harf duyarsız benzersizlik ve arama anahtarı
-  nameKey   String         @unique
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  types     CategoryType[]
+  nameKey   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   books     Book[]
 
-  @@map("Categories")
-}
-
-/// Kategorinin türü (ör. Edebiyat → Roman, Hikâye, Şiir)
-model CategoryType {
-  id         Int      @id @default(autoincrement())
-  categoryId Int
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  name       String
-  nameKey    String
-  books      Book[]
-
-  @@unique([categoryId, nameKey])
-  @@map("CategoryTypes")
+  @@map("BookTypes")
 }
 
 /// Kitap fiziksel durum değişikliklerinin tarihçesi

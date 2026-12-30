@@ -7,6 +7,7 @@ import {
   bookInputSchema,
   bookListQuerySchema,
   bulkShelfSchema,
+  bulkTypeSchema,
   conditionChangeSchema,
   importConfirmSchema,
   purgeSchema,
@@ -52,9 +53,14 @@ export async function update(req: Request, res: Response) {
 
 export async function bulkShelf(req: Request, res: Response) {
   const { ids, shelfNumber } = bulkShelfSchema.parse(req.body);
-  const result = await books.bulkUpdateShelf(ids, shelfNumber ?? null, req.user!.id);
-  const target = shelfNumber ? `"${shelfNumber}" rafına` : '"Raf Belirtilmemiş" olarak';
-  res.json({ ...result, message: `${result.updated} kitabın rafı ${target} güncellendi.` });
+  const result = await books.bulkUpdateShelf(ids, shelfNumber, req.user!.id);
+  res.json({ ...result, message: `${result.updated} kitabın rafı "${shelfNumber}" olarak güncellendi.` });
+}
+
+export async function bulkType(req: Request, res: Response) {
+  const { ids, typeId } = bulkTypeSchema.parse(req.body);
+  const { typeName, ...result } = await books.bulkUpdateType(ids, typeId, req.user!.id);
+  res.json({ ...result, message: `${result.updated} kitabın türü "${typeName}" olarak güncellendi.` });
 }
 
 export async function changeCondition(req: Request, res: Response) {

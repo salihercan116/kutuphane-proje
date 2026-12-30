@@ -5,8 +5,8 @@ import { api, ApiError } from '../services/api';
 import { fmtDateTime } from '../services/format';
 import type { Book, BookDetail } from '../types';
 import { BarcodeInput, type BarcodeInputHandle } from '../components/BarcodeInput';
-import { categoryBody, CategorySelect, EMPTY_CATEGORY, useCategories } from '../components/CategorySelect';
-import { BookStatusBadge, CategoryText, Field, Notice, PageHeader, ShelfText } from '../components/ui';
+import { SHELF_REQUIRED, TYPE_REQUIRED, TypeSelect, useTypes } from '../components/TypeSelect';
+import { BookStatusBadge, Field, Notice, PageHeader, ShelfText, TypeText } from '../components/ui';
 import { normalizeShelfInput, ShelfInput, useShelves } from '../components/ShelfInput';
 import { useToast } from '../components/Toast';
 import { playSound } from '../services/sound';
@@ -22,7 +22,9 @@ export default function BookCreatePage() {
   const [author, setAuthor] = useState('');
   const [barcode, setBarcode] = useState('');
   const [shelf, setShelf] = useState(presetShelf);
-  const [category, setCategory] = useState(EMPTY_CATEGORY);
+  const [type, setType] = useState('');
+  /** Kaydet'e basıldıktan sonra boş kalan zorunlu alanların altında uyarı gösterilir */
+  const [checked, setChecked] = useState(false);
   const [series, setSeries] = useState(false);
   const [keepShelf, setKeepShelf] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -34,18 +36,21 @@ export default function BookCreatePage() {
   const saveRef = useRef<HTMLButtonElement>(null);
   const toast = useToast();
   const { shelves, reload: reloadShelves } = useShelves();
-  const { categories } = useCategories();
+  const { types, loaded: typesLoaded, reload: reloadTypes } = useTypes();
+  const typeError = checked && !type ? TYPE_REQUIRED : undefined;
+  const shelfError = checked && !shelf.trim() ? SHELF_REQUIRED : undefined;
 
   const clear = (keepBook = false, keepShelfValue = false) => {
     if (!keepBook) {
       setName('');
       setAuthor('');
-      setCategory(EMPTY_CATEGORY);
+      setType('');
     }
     if (!keepShelfValue) setShelf('');
     setBarcode('');
     setCheck(null);
     setError('');
+    setChecked(false);
     setTimeout(() => (keepBook ? barcodeRef.current?.focus() : nameRef.current?.focus()), 0);
   };
 
@@ -71,8 +76,13 @@ export default function BookCreatePage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setChecked(true);
     if (!name.trim() || !author.trim() || !barcode.trim()) {
       setError('Kitap adı, yazar adı ve kitap barkod kodu alanlarının tamamı zorunludur.');
+      return;
+    }
+    if (!type || !shelf.trim()) {
+      document.getElementById(type ? 'shelf' : 'type')?.focus();
       return;
     }
     setBusy(true);
@@ -81,8 +91,8 @@ export default function BookCreatePage() {
         name,
         author,
         barcode: barcode.trim(),
-        shelfNumber: shelf.trim() || null,
-        ...categoryBody(category),
+        shelfNumber: shelf.trim(),
+        typeId: Number(type),
       });
       // Başarı sesi yalnızca kayıt veritabanına yazıldıktan sonra
       playSound('success');
@@ -117,14 +127,9 @@ export default function BookCreatePage() {
           <Field label="Yazar Adı" htmlFor="author">
             <input id="author" className="input" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={200} />
           </Field>
-          <CategorySelect idPrefix="k" value={category} onChange={setCategory} categories={categories} />
-          <Field
-            label="Raf Numarası"
-            htmlFor="shelf"
-            optional
-            hint={'Harf ve rakam kullanılabilir (ör. 1, A1, B-05, RAF-12). Boş bırakılırsa kitap "Raf Belirtilmemiş" olarak kaydedilir.'}
-          >
-            <ShelfInput id="shelf" value={shelf} onChange={setShelf} shelves={shelves} />
+          <TypeSelect id="type" value={type} onChange={setType} types={types} loaded={typesLoaded} onTypeAdded={reloadTypes} error={typeError} />
+          <Field label="Raf Numarası" htmlFor="shelf" error={shelfError} hint="Harf ve rakam kullanılabilir (ör. 1, A1, B-05, RAF-12).">
+            <ShelfInput id="shelf" value={shelf} onChange={setShelf} shelves={shelves} invalid={!!shelfError} required />
           </Field>
           <Field label="Kitap Barkod Kodu" htmlFor="barcode" hint="Barkod okutulduğunda sistemde kayıtlı olup olmadığı otomatik kontrol edilir.">
             <BarcodeInput
@@ -163,7 +168,7 @@ export default function BookCreatePage() {
           <label className="flex items-start gap-2.5 text-13.5 cursor-pointer select-none">
             <input type="checkbox" className="checkbox mt-0.5" checked={series} onChange={(e) => setSeries(e.target.checked)} />
             <span>
-              <b>Seri kayıt</b> — Kaydettikten sonra kitap adı, yazar adı, kategori ve tür korunur, yalnızca barkod temizlenir. Aynı kitabın birden fazla nüshasını
+              <b>Seri kayıt</b> — Kaydettikten sonra kitap adı, yazar adı ve tür korunur, yalnızca barkod temizlenir. Aynı kitabın birden fazla nüshasını
               hızlıca kaydetmek için kullanın.
             </span>
           </label>
@@ -192,7 +197,7 @@ export default function BookCreatePage() {
                 <tr>
                   <th>Kitap Adı</th>
                   <th>Yazar</th>
-                  <th>Kategori / Tür</th>
+                  <th>Tür</th>
                   <th>Barkod</th>
                   <th>Raf</th>
                   <th>Kayıt</th>
@@ -211,7 +216,7 @@ export default function BookCreatePage() {
                     <td>{b.name}</td>
                     <td>{b.author}</td>
                     <td>
-                      <CategoryText book={b} />
+                      <TypeText type={b.type} />
                     </td>
                     <td className="font-mono">{b.barcode}</td>
                     <td className="whitespace-nowrap">

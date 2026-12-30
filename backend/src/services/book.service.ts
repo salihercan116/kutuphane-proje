@@ -5,11 +5,11 @@ import { authorSearchKey, bookSearchKey, normalizeSearch, searchTokens, SHELF_NO
 import { endOfDay, overdueDays, startOfDay } from '../utils/dates';
 import { CONDITION_LABEL, DISPLAY_STATUS_LABEL, displayStatus, statusText, statusWhere, type DisplayStatus } from '../utils/bookStatus';
 import { diff, logActivity } from './activity.service';
-import { CATEGORY_NONE, SHELF_NONE, type BookCondition, type BookInput } from '../validators/book.validator';
-import { assertCategoryPair } from './category.service';
+import { SHELF_NONE, TYPE_NONE, type BookCondition, type BookInput } from '../validators/book.validator';
 import { ensureShelves } from './shelf.service';
+import { assertTypeExists } from './type.service';
 
-export type BookSearchField = 'all' | 'name' | 'author' | 'barcode' | 'shelf' | 'status' | 'category' | 'type';
+export type BookSearchField = 'all' | 'name' | 'author' | 'barcode' | 'shelf' | 'status' | 'type';
 export type BookSort = 'name_asc' | 'name_desc' | 'author_asc' | 'author_desc' | 'barcode_asc' | 'shelf_asc' | 'shelf_desc' | 'newest' | 'oldest';
 
 /** Kitap arama ve filtreleri (Kitapları Görüntüle, yazdırma ve PDF aynı filtreleri kullanır) */
@@ -20,10 +20,8 @@ export type BookFilter = {
   shelf?: string;
   /** Yazar adı filtresi (Türkçe duyarsız, kelimenin bir bölümü yeterli) */
   author?: string;
-  /** Kategori numarası veya kategorisi belirtilmemiş kitaplar (CATEGORY_NONE) */
-  category?: number | typeof CATEGORY_NONE;
-  /** Tür numarası */
-  bookType?: number;
+  /** Tür numarası veya türü belirtilmemiş kitaplar (TYPE_NONE) */
+  bookType?: number | typeof TYPE_NONE;
   /** Kayıt tarihi aralığı (YYYY-AA-GG, iki uç dahil) */
   from?: string;
   to?: string;
@@ -40,7 +38,6 @@ export const bookSelect = {
   author: true,
   barcode: true,
   shelfNumber: true,
-  category: { select: { id: true, name: true } },
   type: { select: { id: true, name: true } },
   status: true,
   condition: true,
@@ -102,8 +99,7 @@ export async function collectBooks(f: BookFilter): Promise<BookRow[]> {
   if (f.status !== 'all') and.push(statusWhere(f.status));
   if (f.shelf) and.push({ shelfNumber: f.shelf === SHELF_NONE ? null : f.shelf });
   for (const t of searchTokens(f.author)) and.push({ authorKey: { contains: t } });
-  if (f.category) and.push({ categoryId: f.category === CATEGORY_NONE ? null : f.category });
-  if (f.bookType) and.push({ typeId: f.bookType });
+  if (f.bookType) and.push({ typeId: f.bookType === TYPE_NONE ? null : f.bookType });
   const from = parseDay(f.from, 'Başlangıç tarihi');
   const to = parseDay(f.to, 'Bitiş tarihi');
   if (from && to && from > to) throw badRequest('Kayıt tarihi aralığında başlangıç tarihi bitiş tarihinden sonra olamaz.');
@@ -112,12 +108,11 @@ export async function collectBooks(f: BookFilter): Promise<BookRow[]> {
   const tokens = searchTokens(f.q);
   if (tokens.length && f.field === 'all') {
     for (const t of tokens) {
-      const named = { is: { nameKey: { contains: t } } };
-      and.push({ OR: [{ searchKey: { contains: t } }, { category: named }, { type: named }, ...statusMatches(t)] });
+      and.push({ OR: [{ searchKey: { contains: t } }, { type: { is: { nameKey: { contains: t } } } }, ...statusMatches(t)] });
     }
-  } else if (f.field === 'category' || f.field === 'type') {
-    // Adları kitabın arama anahtarında değil kendi tablolarındadır: kategori yeniden adlandırılınca kitaplar güncellenmez
-    for (const t of tokens) and.push({ [f.field]: { is: { nameKey: { contains: t } } } });
+  } else if (f.field === 'type') {
+    // Tür adı kitabın arama anahtarında değil kendi tablosundadır: tür yeniden adlandırılınca kitaplar güncellenmez
+    for (const t of tokens) and.push({ type: { is: { nameKey: { contains: t } } } });
   } else if (tokens.length && f.field !== 'status') {
     // Belirli alan: önce genel anahtarla daralt, sonra alanın kendisinde doğrula
     for (const t of tokens) and.push({ searchKey: { contains: t } });
@@ -126,7 +121,7 @@ export async function collectBooks(f: BookFilter): Promise<BookRow[]> {
   let rows = await prisma.book.findMany({ where: { AND: and }, select: bookSelect });
 
   const field = f.field;
-  if (tokens.length && field !== 'all' && field !== 'category' && field !== 'type') {
+  if (tokens.length && field !== 'all' && field !== 'type') {
     const value = (b: BookRow) =>
       field === 'shelf' ? b.shelfNumber || '' : field === 'status' ? `${statusText(b)} ${CONDITION_LABEL[b.condition]}` : b[field];
     rows = rows.filter((b) => {
@@ -156,16 +151,14 @@ export async function describeFilter(f: BookFilter): Promise<string[]> {
     barcode: 'Barkod kodu',
     shelf: 'Raf numarası',
     status: 'Kitap durumu',
-    category: 'Kategori',
     type: 'Tür',
   };
   if (f.q?.trim()) out.push(`Arama: "${f.q.trim()}" (${fieldLabel[f.field]})`);
   if (f.shelf) out.push(`Raf: ${f.shelf === SHELF_NONE ? SHELF_NONE_LABEL : f.shelf}`);
   if (f.status !== 'all') out.push(`Kitap Durumu: ${DISPLAY_STATUS_LABEL[f.status]}`);
   if (f.author?.trim()) out.push(`Yazar: ${f.author.trim()}`);
-  if (f.category === CATEGORY_NONE) out.push('Kategori: Belirtilmemiş');
-  else if (f.category) out.push(`Kategori: ${(await prisma.category.findUnique({ where: { id: f.category } }))?.name ?? '—'}`);
-  if (f.bookType) out.push(`Tür: ${(await prisma.categoryType.findUnique({ where: { id: f.bookType } }))?.name ?? '—'}`);
+  if (f.bookType === TYPE_NONE) out.push('Tür: Belirtilmemiş');
+  else if (f.bookType) out.push(`Tür: ${(await prisma.bookType.findUnique({ where: { id: f.bookType } }))?.name ?? '—'}`);
   if (f.from || f.to) {
     const fmt = (s?: string) => (s ? s.split('-').reverse().join('.') : '…');
     out.push(`Kayıt Tarihi: ${fmt(f.from)} – ${fmt(f.to)}`);
@@ -256,13 +249,12 @@ export async function createBook(input: BookInput, userId: number) {
   const existing = await findActiveByBarcode(input.barcode);
   if (existing) throw conflict(`"${input.barcode}" barkodu zaten "${existing.name}" kitabına kayıtlı.`);
   const inRecycleBin = await isBarcodeInRecycleBin(input.barcode);
-  const place = { categoryId: input.categoryId ?? null, typeId: input.typeId ?? null };
-  await assertCategoryPair(place.categoryId, place.typeId);
-  const data = { name: input.name, author: input.author, barcode: input.barcode, shelfNumber: input.shelfNumber ?? null };
+  await assertTypeExists(input.typeId);
+  const data = { name: input.name, author: input.author, barcode: input.barcode, shelfNumber: input.shelfNumber, typeId: input.typeId };
   try {
     const book = await prisma.$transaction(async (tx) => {
       const b = await tx.book.create({
-        data: { ...data, ...place, status: 'AVAILABLE', condition: 'GOOD', searchKey: bookSearchKey(data), authorKey: authorSearchKey(data.author) },
+        data: { ...data, status: 'AVAILABLE', condition: 'GOOD', searchKey: bookSearchKey(data), authorKey: authorSearchKey(data.author) },
         select: bookSelect,
       });
       // Yeni raf numarası girildiyse raf kaydı otomatik oluşturulur
@@ -274,7 +266,6 @@ export async function createBook(input: BookInput, userId: number) {
           ['Yazar Adı', null, b.author],
           ['Barkod Kodu', null, b.barcode],
           ['Raf Numarası', null, b.shelfNumber],
-          ['Kategori', null, b.category?.name],
           ['Tür', null, b.type?.name],
         ]),
       });
@@ -290,35 +281,25 @@ export async function createBook(input: BookInput, userId: number) {
 }
 
 export async function updateBook(id: number, input: BookInput, userId: number) {
-  const book = await prisma.book.findUnique({ where: { id }, include: { category: true, type: true } });
+  const book = await prisma.book.findUnique({ where: { id }, include: { type: true } });
   if (!book || book.isArchived) throw notFound('Kitap bulunamadı.');
   if (input.barcode !== book.barcode) {
     const other = await findActiveByBarcode(input.barcode);
     if (other && other.id !== id) throw conflict(`"${input.barcode}" barkodu başka bir kitaba kayıtlı.`);
   }
-  const data = {
-    name: input.name,
-    author: input.author,
-    barcode: input.barcode,
-    shelfNumber: input.shelfNumber === undefined ? book.shelfNumber : input.shelfNumber,
-  };
-  const place = {
-    categoryId: input.categoryId === undefined ? book.categoryId : input.categoryId,
-    typeId: input.typeId === undefined ? book.typeId : input.typeId,
-  };
-  await assertCategoryPair(place.categoryId, place.typeId);
+  await assertTypeExists(input.typeId);
+  const data = { name: input.name, author: input.author, barcode: input.barcode, shelfNumber: input.shelfNumber, typeId: input.typeId };
   try {
     const updated = await prisma.$transaction(async (tx) => {
       const u = await tx.book.update({
         where: { id },
-        data: { ...data, ...place, searchKey: bookSearchKey(data), authorKey: authorSearchKey(data.author) },
+        data: { ...data, searchKey: bookSearchKey(data), authorKey: authorSearchKey(data.author) },
         select: bookSelect,
       });
       const changes = diff([
         ['Kitap Adı', book.name, u.name],
         ['Yazar Adı', book.author, u.author],
         ['Barkod Kodu', book.barcode, u.barcode],
-        ['Kategori', book.category?.name, u.category?.name],
         ['Tür', book.type?.name, u.type?.name],
       ]);
       if (changes.length) {
@@ -345,8 +326,8 @@ export async function updateBook(id: number, input: BookInput, userId: number) {
   }
 }
 
-/** Seçilen kitapların raf numarasını topluca günceller (null = rafı kaldır) */
-export async function bulkUpdateShelf(ids: number[], shelfNumber: string | null, userId: number) {
+/** Seçilen kitapların raf numarasını topluca günceller */
+export async function bulkUpdateShelf(ids: number[], shelfNumber: string, userId: number) {
   const unique = [...new Set(ids)];
   return prisma.$transaction(
     async (tx) => {
@@ -371,11 +352,36 @@ export async function bulkUpdateShelf(ids: number[], shelfNumber: string | null,
       await logActivity(
         userId,
         'BOOK_BULK_SHELF',
-        `Toplu raf güncellemesi: ${updated} kitabın raf numarası ${shelfNumber ? `${shelfNumber} olarak` : '"Raf Belirtilmemiş" olarak'} değiştirildi${from}.`,
+        `Toplu raf güncellemesi: ${updated} kitabın raf numarası ${shelfNumber} olarak değiştirildi${from}.`,
         tx,
         { details },
       );
       return { updated, unchanged: books.length - updated, notFound: unique.length - books.length };
+    },
+    { timeout: 60000 },
+  );
+}
+
+/** Seçilen kitapların türünü topluca günceller */
+export async function bulkUpdateType(ids: number[], typeId: number, userId: number) {
+  const unique = [...new Set(ids)];
+  return prisma.$transaction(
+    async (tx) => {
+      const type = await tx.bookType.findUnique({ where: { id: typeId } });
+      if (!type) throw badRequest('Seçilen tür bulunamadı. Lütfen sayfayı yenileyin.');
+      const books = await tx.book.findMany({
+        where: { id: { in: unique }, isArchived: false },
+        select: { id: true, name: true, barcode: true, typeId: true, type: { select: { name: true } } },
+      });
+      if (!books.length) throw notFound('Seçilen kitaplar bulunamadı.');
+      const changed = books.filter((b) => b.typeId !== typeId);
+      if (changed.length) {
+        await tx.book.updateMany({ where: { id: { in: changed.map((b) => b.id) } }, data: { typeId } });
+        await logActivity(userId, 'BOOK_BULK_TYPE', `Toplu tür güncellemesi: ${changed.length} kitabın türü ${type.name} olarak değiştirildi.`, tx, {
+          details: changed.map((b) => ({ field: `${b.name} (${b.barcode})`, before: b.type?.name ?? 'Tür Belirtilmemiş', after: type.name })),
+        });
+      }
+      return { typeName: type.name, updated: changed.length, unchanged: books.length - changed.length, notFound: unique.length - books.length };
     },
     { timeout: 60000 },
   );

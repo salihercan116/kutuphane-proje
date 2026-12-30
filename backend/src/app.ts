@@ -7,7 +7,6 @@ import { config } from './config';
 import authRoutes from './routes/auth.routes';
 import bookRoutes from './routes/book.routes';
 import shelfRoutes from './routes/shelf.routes';
-import categoryRoutes from './routes/category.routes';
 import loanRoutes from './routes/loan.routes';
 import inventoryRoutes from './routes/inventory.routes';
 import systemRoutes from './routes/system.routes';
@@ -16,6 +15,7 @@ import activityRoutes from './routes/activity.routes';
 import printRoutes from './routes/print.routes';
 import staffRoutes from './routes/staff.routes';
 import updateRoutes from './routes/update.routes';
+import typeRoutes from './routes/type.routes';
 import { requireAdmin, requireAuth } from './middlewares/auth';
 import { requirePermission } from './middlewares/permission';
 import { csrfProtection, noStore, restoreGuard } from './middlewares/security';
@@ -58,7 +58,7 @@ export function createApp() {
   api.use(requireAuth); // Bundan sonraki tüm API uçları oturum gerektirir
   api.use('/books', bookRoutes);
   api.use('/shelves', shelfRoutes);
-  api.use('/categories', categoryRoutes);
+  api.use('/types', typeRoutes);
   api.use('/loans', loanRoutes);
   api.use('/inventory', requirePermission('kitap_duzenleme'), inventoryRoutes);
   api.use('/recycle-bin', requireAdmin('Geri Dönüşüm Kutusunu yalnızca yönetici kullanabilir.'), recycleRoutes);

@@ -55,7 +55,7 @@ const NAV: (NavItem | NavGroup)[] = [
       { to: '/kitaplar', label: 'Kitapları Görüntüle', icon: Library },
       { to: '/kitap-gir', label: 'Kitap Gir', icon: BookPlus },
       { to: '/odunc-islemleri', label: 'Kitap Ödünç İşlemleri', icon: ArrowLeftRight },
-      { to: '/kategoriler', label: 'Kategori Yönetimi', icon: Tags },
+      { to: '/turler', label: 'Türler', icon: Tags },
       { to: '/raf-yonetimi', label: 'Raf Yönetimi', icon: LayoutGrid },
       { to: '/kitap-sayimi', label: 'Kitap Sayımı', icon: ClipboardCheck },
       { to: '/geri-donusum-kutusu', label: 'Geri Dönüşüm Kutusu', icon: Trash2 },
@@ -184,7 +184,7 @@ export function MainLayout() {
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.7</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.8</div>
     </nav>
   );
 

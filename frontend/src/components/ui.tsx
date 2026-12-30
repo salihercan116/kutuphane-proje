@@ -72,15 +72,11 @@ export function ShelfText({ shelf, className = '' }: { shelf: string | null | un
   );
 }
 
-/** Liste hücresi: kategori üstte, türü altında; ikisi de yoksa çizgi */
-export function CategoryText({ book: { category, type } }: { book: Pick<Book, 'category' | 'type'> }) {
-  if (!category) return <span className="text-muted">—</span>;
-  return (
-    <>
-      <div>{category.name}</div>
-      {type && <div className="text-12.5 text-muted">{type.name}</div>}
-    </>
-  );
+export const TYPE_NONE_LABEL = 'Tür Belirtilmemiş';
+
+/** Kitap türü; boşsa "Tür Belirtilmemiş" */
+export function TypeText({ type }: { type: Book['type'] }) {
+  return type ? <span>{type.name}</span> : <span className="text-muted italic">{TYPE_NONE_LABEL}</span>;
 }
 
 export function LoanStatusBadge({ status, days }: { status: LoanDisplayStatus; days?: number }) {
@@ -174,12 +170,15 @@ export function Field({
   children,
   hint,
   optional,
+  error,
 }: {
   label: string;
   htmlFor?: string;
   children: ReactNode;
   hint?: string;
   optional?: boolean;
+  /** Alanın altında gösterilen uyarı */
+  error?: string;
 }) {
   return (
     <div>
@@ -187,6 +186,11 @@ export function Field({
         {label} {optional ? <span className="text-muted font-normal">(isteğe bağlı)</span> : <span className="text-danger">*</span>}
       </label>
       {children}
+      {error && (
+        <p id={htmlFor && `${htmlFor}-hata`} role="alert" className="text-13 font-medium text-danger mt-1">
+          {error}
+        </p>
+      )}
       {hint && <p className="text-12 text-muted mt-1">{hint}</p>}
     </div>
   );

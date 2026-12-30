@@ -43,6 +43,11 @@ export const shelfSchema = z
       .optional(),
   );
 
+/** Zorunlu raf numarası (kitap ekleme ve düzenleme, raf kaydı, toplu taşıma) */
+export const requiredShelfSchema = shelfSchema
+  .refine((v) => typeof v === 'string' && v.length > 0, 'Raf numarası zorunludur.')
+  .transform((v) => v as string);
+
 export const idParam = z.coerce
   .number({ invalid_type_error: 'Geçersiz kayıt numarası.' })
   .int('Geçersiz kayıt numarası.')

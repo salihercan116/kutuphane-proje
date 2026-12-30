@@ -1,23 +1,24 @@
 import { z } from 'zod';
 import { cleanText } from '../utils/text';
-import { barcodeSchema, idParam, pageSchema, pageSizeSchema, requiredText, shelfSchema } from './common';
+import { barcodeSchema, idParam, pageSchema, pageSizeSchema, requiredShelfSchema, requiredText } from './common';
+
+/** Tür seçimi: boş, null veya gönderilmemiş değer kabul edilmez */
+const TYPE_REQUIRED = 'Tür seçimi zorunludur.';
+const typeIdSchema = z.coerce.number({ invalid_type_error: TYPE_REQUIRED }).int(TYPE_REQUIRED).positive(TYPE_REQUIRED);
 
 export const bookInputSchema = z.object({
   name: requiredText('Kitap adı', 300),
   author: requiredText('Yazar adı', 200),
   barcode: barcodeSchema,
-  /** Gönderilmezse (düzenlemede) raf numarası değişmez */
-  shelfNumber: shelfSchema,
-  /** Kategori ve türü; gönderilmezse (düzenlemede) değişmez, null = belirtilmemiş */
-  categoryId: idParam.nullable().optional(),
-  typeId: idParam.nullable().optional(),
+  shelfNumber: requiredShelfSchema,
+  typeId: typeIdSchema,
 });
 export type BookInput = z.infer<typeof bookInputSchema>;
 
 /** "Raf Belirtilmemiş" kitapları süzmek için özel değer */
 export const SHELF_NONE = '__NONE__';
-/** Kategorisi belirtilmemiş kitapları süzmek için özel değer */
-export const CATEGORY_NONE = '__NONE__';
+/** Türü belirtilmemiş kitapları süzmek için özel değer */
+export const TYPE_NONE = '__NONE__';
 
 const dayParam = z
   .string()
@@ -28,12 +29,11 @@ const dayParam = z
 /** Kitap arama ve filtre parametreleri (liste, yazdırma ve PDF ortak) */
 export const bookFilterSchema = z.object({
   q: z.string().max(200).optional().catch(undefined),
-  field: z.enum(['all', 'name', 'author', 'barcode', 'shelf', 'status', 'category', 'type']).catch('all'),
+  field: z.enum(['all', 'name', 'author', 'barcode', 'shelf', 'status', 'type']).catch('all'),
   status: z.enum(['all', 'AVAILABLE', 'LOANED', 'DAMAGED', 'LOST']).catch('all'),
   shelf: z.string().max(40).optional().catch(undefined),
   author: z.string().max(200).optional().catch(undefined),
-  category: z.union([z.literal(CATEGORY_NONE), idParam]).optional().catch(undefined),
-  bookType: idParam.optional().catch(undefined),
+  bookType: z.union([z.literal(TYPE_NONE), idParam]).optional().catch(undefined),
   from: dayParam,
   to: dayParam,
   sort: z
@@ -64,13 +64,12 @@ export const purgeSchema = z.object({
   confirm: z.literal(true, { errorMap: () => ({ message: 'Kalıcı silme için ikinci onay gereklidir.' }) }),
 });
 
-export const bulkShelfSchema = z.object({
-  ids: z
-    .array(idParam, { required_error: 'Lütfen en az bir kitap seçin.', invalid_type_error: 'Geçersiz kitap listesi.' })
-    .min(1, 'Lütfen en az bir kitap seçin.')
-    .max(5000, 'Tek seferde en fazla 5.000 kitabın rafı güncellenebilir.'),
-  shelfNumber: shelfSchema,
-});
+const bulkIds = z
+  .array(idParam, { required_error: 'Lütfen en az bir kitap seçin.', invalid_type_error: 'Geçersiz kitap listesi.' })
+  .min(1, 'Lütfen en az bir kitap seçin.')
+  .max(5000, 'Tek seferde en fazla 5.000 kitap güncellenebilir.');
+export const bulkShelfSchema = z.object({ ids: bulkIds, shelfNumber: requiredShelfSchema });
+export const bulkTypeSchema = z.object({ ids: bulkIds, typeId: typeIdSchema });
 
 export const BOOK_CONDITIONS = ['GOOD', 'DAMAGED', 'LOST'] as const;
 export type BookCondition = (typeof BOOK_CONDITIONS)[number];
@@ -93,6 +92,7 @@ export const importConfirmSchema = z.object({
         author: z.string(),
         barcode: z.union([z.string(), z.number()]),
         shelfNumber: z.union([z.string(), z.number(), z.null()]).optional(),
+        type: z.union([z.string(), z.number(), z.null()]).optional(),
       }),
     )
     .min(1, 'Eklenecek geçerli kitap bulunamadı.')

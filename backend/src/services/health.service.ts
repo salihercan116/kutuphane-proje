@@ -5,6 +5,7 @@ import { prisma } from '../db';
 import { ROOT_DIR, config } from '../config';
 import { notFound } from '../utils/errors';
 import { formatDateTime } from '../utils/dates';
+import { TYPE_NONE } from '../validators/book.validator';
 import { appliedMigrationList, migrationNames, pendingMigrations } from '../migrate';
 import { checkWritableDir, extractBackup, listBackups, nextDueAt, validateDbFile } from './backup.service';
 import { getSettings } from './settings.service';
@@ -481,7 +482,7 @@ const CHECKS: CheckDef[] = [
     title: 'Eksik Zorunlu Bilgiler',
     category: 'data',
     run: async () => {
-      const [books, loans, s] = await Promise.all([
+      const [books, loans, s, t] = await Promise.all([
         prisma.$queryRawUnsafe<{ c: bigint | number }[]>(
           `SELECT COUNT(*) AS c FROM "Books" WHERE TRIM(COALESCE(name,'')) = '' OR TRIM(COALESCE(author,'')) = '' OR TRIM(COALESCE(barcode,'')) = ''`,
         ),
@@ -489,19 +490,21 @@ const CHECKS: CheckDef[] = [
           `SELECT COUNT(*) AS c FROM "Loans" WHERE TRIM(COALESCE(studentFirstName,'')) = '' OR TRIM(COALESCE(studentLastName,'')) = '' OR TRIM(COALESCE(studentSchoolNumber,'')) = ''`,
         ),
         getSettings(),
+        prisma.book.count({ where: { isArchived: false, typeId: null } }),
       ]);
       const b = num(books[0]?.c);
       const l = num(loans[0]?.c);
       const details: string[] = [];
       if (b) details.push(`Kitap adı, yazar adı veya barkodu boş kitap: ${b}`);
+      if (t) details.push(`Türü seçilmemiş kitap: ${t}`);
       if (l) details.push(`Öğrenci adı, soyadı veya okul numarası boş ödünç kaydı: ${l}`);
       if (!s.schoolName.trim()) details.push('Okul adı girilmemiş (raporlarda kullanılır)');
       if (details.length) {
         return warn('Bazı kayıtlarda zorunlu bilgiler eksik.', {
-          affected: b + l + (s.schoolName.trim() ? 0 : 1),
+          affected: b + t + l + (s.schoolName.trim() ? 0 : 1),
           details,
-          solution: b ? 'Kitapları Görüntüle ekranından eksik bilgileri tamamlayın.' : !s.schoolName.trim() ? 'Ayarlar > Okul ve Kütüphane Bilgileri bölümünden okul adını girin.' : 'İlgili ödünç kayıtlarını kontrol edin.',
-          link: b ? { to: '/kitaplar', label: 'Kitapları Görüntüle' } : !s.schoolName.trim() ? { to: '/ayarlar', label: 'Ayarlar' } : { to: '/kitaplar?sekme=odunc', label: 'Ödünç Verilen Kitaplar' },
+          solution: b || t ? 'Kitapları Görüntüle ekranından eksik bilgileri tamamlayın.' : !s.schoolName.trim() ? 'Ayarlar > Okul ve Kütüphane Bilgileri bölümünden okul adını girin.' : 'İlgili ödünç kayıtlarını kontrol edin.',
+          link: b || t ? { to: b ? '/kitaplar' : `/kitaplar?tur=${TYPE_NONE}`, label: 'Kitapları Görüntüle' } : !s.schoolName.trim() ? { to: '/ayarlar', label: 'Ayarlar' } : { to: '/kitaplar?sekme=odunc', label: 'Ödünç Verilen Kitaplar' },
         });
       }
       return ok('Zorunlu bilgileri eksik kayıt bulunmadı.');

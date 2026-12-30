@@ -16,6 +16,7 @@ r.post('/', canAdd, wrap(c.create));
 r.get('/export', wrap(c.exportBooks));
 r.get('/shelves', wrap(c.shelves));
 r.post('/bulk-shelf', canEdit, wrap(c.bulkShelf));
+r.post('/bulk-type', canEdit, wrap(c.bulkType));
 r.get('/import/template', canAdd, wrap(c.importTemplate));
 r.post('/import/preview', canAdd, excelUpload, wrap(c.importPreview));
 r.post('/import/confirm', canAdd, wrap(c.importConfirm));

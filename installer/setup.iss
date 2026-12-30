@@ -14,7 +14,7 @@
 #ifndef AppName
   #define AppName    "Kütüphane Uygulaması"
 #endif
-#define AppVersion   "1.7.7"
+#define AppVersion   "1.7.8"
 #define AppExe       "KutuphaneUygulamasi.exe"
 #ifndef AppIdGuid
   #define AppIdGuid  "6F3A2C1E-9B4D-4E8A-A1C7-2D5E8F0B3C61"

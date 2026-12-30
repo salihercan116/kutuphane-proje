@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { cleanText } from '../utils/text';
-import { shelfSchema } from './common';
-
-/** Zorunlu raf numarası (boş olamaz) */
-const shelfNumber = shelfSchema.refine((v) => typeof v === 'string' && v.length > 0, 'Raf numarası zorunludur.');
+import { requiredShelfSchema } from './common';
 
 const description = z
   .string({ invalid_type_error: 'Raf açıklaması metin olmalıdır.' })
@@ -13,13 +10,13 @@ const description = z
   .transform((v) => (v === undefined ? undefined : v ? cleanText(v) || null : null));
 
 export const shelfCreateSchema = z.object({
-  number: shelfNumber,
+  number: requiredShelfSchema,
   description,
 });
 
 export const shelfUpdateSchema = z
   .object({
-    number: shelfNumber.optional(),
+    number: requiredShelfSchema.optional(),
     description,
   })
   .refine((v) => v.number !== undefined || v.description !== undefined, 'Güncellenecek bilgi bulunamadı.');

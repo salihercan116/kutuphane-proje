@@ -30,9 +30,9 @@ Ana dizinde yalnızca `install.bat` ve `start.bat` bulunur. Yardımcı betikler 
 |---|---|
 | Ana Sayfa | Toplam / kütüphanedeki / ödünçteki / iade süresi geçen / hasarlı / kayıp kitaplar, bugün verilen ve iade alınan kitaplar, hızlı işlemler, son işlemler tablosu |
 | Kitap Gir | Manuel kayıt, USB barkod okuyucu, aynı barkod engeli, seri kayıt, raf numarası (son rafı koruma seçeneği) |
-| Kitapları Görüntüle | Türkçe karakter ve büyük/küçük harf duyarsız, kelime parçası ve çok kelimeli arama (ad, yazar, barkod, raf, durum; tam barkod eşleşmesi en üstte), birleştirilebilir raf / durum / yazar / kayıt tarihi aralığı filtreleri, Filtreleri Temizle ve sonuç sayısı, filtreye göre Yazdır ve PDF İndir, raf sıralaması, Türkçe alfabetik sıralama, 25/50/100 sayfalama, toplu raf güncelleme, görüntüle/düzenle/sil/geçmiş, fiziksel durum (Sağlam/Hasarlı/Kayıp) ve durum geçmişi, Excel ile toplu kitap ekleme |
+| Kitapları Görüntüle | Türkçe karakter ve büyük/küçük harf duyarsız, kelime parçası ve çok kelimeli arama (ad, yazar, barkod, tür, raf, durum; tam barkod eşleşmesi en üstte), birleştirilebilir tür / raf / durum / yazar / kayıt tarihi aralığı filtreleri, Filtreleri Temizle ve sonuç sayısı, filtreye göre Yazdır ve PDF İndir, raf sıralaması, Türkçe alfabetik sıralama, 25/50/100 sayfalama, toplu tür ve raf güncelleme, görüntüle/düzenle/sil/geçmiş, fiziksel durum (Sağlam/Hasarlı/Kayıp) ve durum geçmişi, Excel ile toplu kitap ekleme |
 | Raf Yönetimi | Kart ve liste görünümü (seçim hatırlanır), raf oluşturma / yeniden adlandırma / silme (kitap içeren raf silinemez), arama ve sıralama, raf başına toplam / kütüphanede / ödünçte / hasarlı / kayıp sayıları, "Raf Belirtilmemiş" listesi; raf detayında kitap listesi, rafa kitap ekleme (Kitap Gir ekranı raf numarasıyla açılır), Excel, yazdırma ve seçili kitapları başka rafa toplu taşıma. Kitap Gir, kitap düzenleme ve Excel içe aktarmada yeni raf numaraları otomatik olarak raf kaydına dönüşür |
-| Kategori Yönetimi | Kitap kategorileri ve her kategorinin türleri (Edebiyat → Roman, Hikâye, Şiir). Kitap ekleme ve düzenlemede seçilir; Kitapları Görüntüle ekranında gösterilir, filtrelenir ve aranır. Kitaplarda kullanılan kategori veya tür silinemez |
+| Türler | Kitap türleri (Roman, Hikâye, Şiir …). Kitap ekleme ve düzenlemede tür ve raf numarası zorunludur; Kitapları Görüntüle ekranında gösterilir, filtrelenir ve aranır. Kitaplarda kullanılan tür silinemez |
 | E-postaya yedekleme | Yalnızca yönetici: gönderen ve alıcı adresi ile yönetici şifresi girilir, tek düğmeyle yedek alınıp e-posta ekinde gönderilir. Sunucu ayarları adresin uzantısından bulunur; gönderen adresin uygulama şifresi küçük kutuya bir kez yazılır, şifreli saklanır. Otomatik e-posta yedekleme açılırsa her gün, haftada bir veya ayda bir seçilen saatte kendiliğinden gönderilir; bilgisayar kapalıyken kaçan yedek açılışta gider |
 | Uygulama güncellemesi | Yalnızca yönetici: GitHub Releases üzerinden yeni sürüm denetimi ve tek tıkla kurulum |
 | Kitap Ödünç İşlemleri → Kitap Ödünç Verme | Öğrenci bilgisi bir kez girilir, ardından birden fazla kitap arka arkaya barkodla eklenir (en fazla 30); eklenen kitaplar tablosu ve özet, aynı kitabın ikinci kez eklenmesi / ödünçteki, hasarlı, kayıp veya Geri Dönüşüm Kutusundaki kitap engeli, onay penceresi; tüm kitaplar tek işlemde verilir, biri bile verilemezse hiçbiri kaydedilmez. İade her kitap için ayrı yapılır. Varsayılan 15 gün iade süresi |
@@ -74,7 +74,7 @@ backend/
   src/middlewares/     Oturum, CSRF, hata yönetimi, dosya yükleme
   src/validators/      Zod doğrulama şemaları
   tests/e2e.mjs        Uçtan uca API testleri
-  tests/e2e-kategori-eposta-guncelleme.mjs  Kategori/tür, e-posta yedeği ve güncelleme testleri
+  tests/e2e-kategori-eposta-guncelleme.mjs  Kitap türleri, e-posta yedeği ve güncelleme testleri
   tests/yedek-simulasyon.mjs  Otomatik yedekleme zamanlaması ve saklama sınırı için tarih simülasyonu testi
 frontend/
   src/pages/           Ekranlar
@@ -101,7 +101,7 @@ kurulum-guncel.zip     Güncel sürümün dağıtım arşivi (Kurulum.zip ile ay
 
 Kimlik doğrulama: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` (ayrıca `GET /api/auth/status`, `POST /api/auth/setup` – yalnızca ilk kurulum)
 
-Kitaplar: `GET/POST /api/books` (liste: `?q=&field=all|name|author|barcode|shelf&status=all|AVAILABLE|LOANED|DAMAGED|LOST&shelf=<raf>|__NONE__&sort=...|shelf_asc|shelf_desc`), `GET/PUT/DELETE /api/books/:id`, `GET /api/books/shelves`, `POST /api/books/bulk-shelf`, `POST /api/books/:id/condition`, `GET /api/books/barcode/:barcode`, `GET /api/books/:id/history`, `POST /api/books/import/preview`, `POST /api/books/import/confirm`, `GET /api/books/import/template`, `GET /api/books/export`
+Kitaplar: `GET/POST /api/books` (liste: `?q=&field=all|name|author|barcode|shelf&status=all|AVAILABLE|LOANED|DAMAGED|LOST&shelf=<raf>|__NONE__&sort=...|shelf_asc|shelf_desc`), `GET/PUT/DELETE /api/books/:id`, `GET /api/books/shelves`, `POST /api/books/bulk-shelf`, `POST /api/books/bulk-type`, `POST /api/books/:id/condition`, `GET /api/books/barcode/:barcode`, `GET /api/books/:id/history`, `POST /api/books/import/preview`, `POST /api/books/import/confirm`, `GET /api/books/import/template`, `GET /api/books/export`
 
 Ödünç: `GET/POST /api/loans`, `POST /api/loans/bulk` (çoklu kitap verme, tek transaction), `GET/PATCH /api/loans/:id`, `POST /api/loans/:id/extend` (`{days: 7|15|30}` veya `{dueDate: "YYYY-AA-GG"}`), `POST /api/loans/return`, `GET /api/loans/overdue`, `GET /api/loans/barcode/:barcode`
 
@@ -113,7 +113,7 @@ Kitap sayımı: `GET/POST /api/inventory`, `GET /api/inventory/:id`, `GET /api/i
 
 Diğer: `GET /api/dashboard`, `GET /api/reports` (`?type=meb|all|inventory|available|loaned|overdue|returned|range&from=&to=&status=&shelf=`), `GET/PUT /api/settings`, `PUT /api/settings/account`, `PUT /api/settings/sound`, `PUT /api/settings/backup`, `POST /api/backup` (Şimdi Yedek Al), `GET /api/backup` (yedek al ve indir), `GET /api/backup/status`, `GET /api/backup/list`, `GET /api/backup/download?loc=&name=`, `POST /api/backup/restore` (dosya yükleme), `POST /api/backup/restore-file`
 
-Kategoriler: `GET /api/categories` (herkes), `POST`, `PUT /:id`, `DELETE /:id` (Kitap Düzenleme yetkisi). Kitap kaydında isteğe bağlı `categoryId`, `typeId`; listede `category`, `bookType` filtreleri.
+Türler: `GET /api/types` (herkes), `POST`, `PUT /:id`, `DELETE /:id` (Kitap Düzenleme yetkisi). Kitap kaydında `typeId` ve `shelfNumber` zorunludur; listede `bookType=<tür no>|__NONE__` filtresi.
 
 Yalnızca yönetici: `GET/PUT /api/backup/mail`, `POST /api/backup/mail/send`, `GET /api/update`, `POST /api/update/check`, `POST /api/update/install`.
 

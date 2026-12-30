@@ -1,8 +1,8 @@
 /**
- * Kategori/tür, e-postaya yedekleme ve GitHub güncelleme modülünün uçtan uca testleri.
+ * Kitap türleri, e-postaya yedekleme ve GitHub güncelleme modülünün uçtan uca testleri.
  * Gerçek sunucuyu geçici klasörlerle başlatır; e-posta sunucusu ve GitHub yerel sahte sunuculardır, dışarıya istek gitmez.
  *
- * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [kategori] [gecis] [eposta] [sade] [yillik] [guncelleme]
+ * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [tur] [gecis] [eposta] [sade] [yillik] [guncelleme]
  */
 import { execSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import tls from 'node:tls';
 import { DatabaseSync } from 'node:sqlite';
@@ -105,6 +106,10 @@ class App {
   async setup() {
     const r = await this.call('POST', '/api/auth/setup', { schoolName: 'Çağdaş İlkokulu', username: 'yonetici', password: 'Gizli12345' });
     assert(r.status < 300, 'kurulum: ' + JSON.stringify(r.data));
+  }
+  /** Yeni tür ekler, numarasını döndürür */
+  async type(name) {
+    return (await this.call('POST', '/api/types', { name })).data.type.id;
   }
   async staff(username, permissions) {
     const r = await this.call('POST', '/api/staff', { username, password: 'Personel123', permissions });
@@ -229,144 +234,191 @@ function parseMail(raw) {
   return { head, subject, text: parts[0].body.toString('utf8'), attachment: { name: /filename="(.*?)"/.exec(parts[1].head)[1], content: parts[1].body } };
 }
 
-// ---------------------------------------------------------------- Kategori ve tür
-async function categoryTests() {
-  const app = new App('kategori', 3981);
+// ---------------------------------------------------------------- Kitap türleri
+async function typeTests() {
+  const app = new App('tur', 3981);
   await app.start();
   try {
     await app.setup();
     await app.staff('duzenleyici', { kitap_duzenleme: true });
     await app.staff('ekleyici', { kitap_ekleme: true });
-    let edebiyat;
-    let tarih;
+    const list = async () => (await app.call('GET', '/api/types')).data;
+    const id = {};
 
-    await test('Kategori türleriyle birlikte oluşturulur, düzenleyici personel de ekleyebilir', async () => {
-      const a = await app.call('POST', '/api/categories', { name: ' Edebiyat ', types: [{ name: 'Roman' }, { name: 'Hikâye' }, { name: 'Şiir' }] });
-      const b = await app.call('POST', '/api/categories', { name: 'Tarih', types: [{ name: 'Araştırma' }, { name: 'Anı' }] }, 'duzenleyici');
-      assert(a.status === 201 && b.status === 201, `${a.status} ${b.status}`);
-      const l = (await app.call('GET', '/api/categories')).data;
-      [edebiyat, tarih] = l.items;
-      assert(l.items.map((c) => c.name).join() === 'Edebiyat,Tarih', JSON.stringify(l.items));
-      assert(edebiyat.types.map((t) => t.name).join() === 'Hikâye,Roman,Şiir', 'türler alfabetik değil');
+    await test('Tür eklenir (düzenleyici personel de ekleyebilir), liste alfabetiktir; kategori ucu kalkmıştır', async () => {
+      const r = [];
+      for (const n of [' Roman ', 'Şiir', 'Tarih']) r.push(await app.call('POST', '/api/types', { name: n }));
+      r.push(await app.call('POST', '/api/types', { name: 'Anı' }, 'duzenleyici'));
+      assert(r.every((x) => x.status === 201), r.map((x) => x.status).join());
+      const l = await list();
+      assert(l.items.map((t) => t.name).join() === 'Anı,Roman,Şiir,Tarih', JSON.stringify(l));
+      l.items.forEach((t) => (id[t.name] = t.id));
+      assert((await app.call('GET', '/api/categories')).status === 404, 'kategori ucu duruyor');
     });
-    const typeId = (c, n) => c.types.find((t) => t.name === n).id;
 
-    await test('Yetkisiz personel kategori ekleyemez/değiştiremez/silemez (403), listeyi okuyabilir', async () => {
+    await test('Yetkisiz personel tür ekleyemez/değiştiremez/silemez (403), listeyi okuyabilir', async () => {
       const r = await Promise.all([
-        app.call('POST', '/api/categories', { name: 'X', types: [] }, 'ekleyici'),
-        app.call('PUT', `/api/categories/${tarih.id}`, { name: 'X', types: [] }, 'ekleyici'),
-        app.call('DELETE', `/api/categories/${tarih.id}`, undefined, 'ekleyici'),
-        app.call('GET', '/api/categories', undefined, 'ekleyici'),
+        app.call('POST', '/api/types', { name: 'X' }, 'ekleyici'),
+        app.call('PUT', '/api/types/' + id.Tarih, { name: 'X' }, 'ekleyici'),
+        app.call('DELETE', '/api/types/' + id.Tarih, undefined, 'ekleyici'),
+        app.call('GET', '/api/types', undefined, 'ekleyici'),
+        app.call('GET', '/api/types', undefined, 'kimse'),
       ]);
-      assert(r.map((x) => x.status).join() === '403,403,403,200', r.map((x) => x.status).join());
-      assert((await app.call('GET', '/api/categories', undefined, 'kimse')).status === 401, 'oturumsuz erişim');
+      assert(r.map((x) => x.status).join() === '403,403,403,200,401', r.map((x) => x.status).join());
     });
 
-    await test('Aynı ad (büyük/küçük harf farkıyla), yinelenen ve boş tür reddedilir', async () => {
+    await test('Aynı ad (büyük/küçük harf farkıyla) ve boş ad reddedilir', async () => {
       const r = [
-        await app.call('POST', '/api/categories', { name: 'EDEBİYAT', types: [] }),
-        await app.call('POST', '/api/categories', { name: 'Bilim', types: [{ name: 'Fizik' }, { name: 'FİZİK' }] }),
-        await app.call('POST', '/api/categories', { name: 'Bilim', types: [{ name: '  ' }] }),
-        await app.call('POST', '/api/categories', { name: '', types: [] }),
+        await app.call('POST', '/api/types', { name: 'ŞİİR' }),
+        await app.call('POST', '/api/types', { name: '  ' }),
+        await app.call('PUT', '/api/types/' + id.Roman, { name: 'tarih' }),
       ].map((x) => x.status);
-      assert(r.join() === '409,400,400,400', r.join());
-      assert((await app.call('GET', '/api/categories')).data.items.length === 2, 'yarım kayıt kaldı');
+      assert(r.join() === '409,400,409' && (await list()).items.length === 4, r.join());
     });
 
-    const add = (barcode, name, extra = {}, who) => app.call('POST', '/api/books', { name, author: 'Yazar', barcode, ...extra }, who);
+    const add = (barcode, name, typeId, who) => app.call('POST', '/api/books', { name, author: 'Yazar', barcode, shelfNumber: 'A1', typeId }, who);
     let roman;
-    await test('Kitap kategori ve türle eklenir; ikisi de isteğe bağlıdır', async () => {
-      const a = await add('K-1', 'Çalıkuşu', { categoryId: edebiyat.id, typeId: typeId(edebiyat, 'Roman') }, 'ekleyici');
-      const b = await add('K-2', 'Nutuk', { categoryId: tarih.id });
-      const c = await add('K-3', 'Kategorisiz');
-      await add('K-4', 'Safahat', { categoryId: edebiyat.id, typeId: typeId(edebiyat, 'Şiir') });
+    await test('Kitap türle eklenir; türsüz ve rafsız kitap reddedilir', async () => {
+      const a = await add('K-1', 'Çalıkuşu', id.Roman, 'ekleyici');
+      await add('K-2', 'Nutuk', id.Tarih);
+      await add('K-4', 'Safahat', id['Şiir']);
       roman = a.data.book;
-      assert(roman.category.name === 'Edebiyat' && roman.type.name === 'Roman', JSON.stringify(a.data));
-      assert(b.data.book.type === null && c.data.book.category === null, 'boş alanlar');
-    });
-
-    await test('Kategoriye ait olmayan tür, kategorisiz tür ve olmayan kategori reddedilir', async () => {
-      const r = [
-        await add('K-9', 'X', { categoryId: tarih.id, typeId: typeId(edebiyat, 'Roman') }),
-        await add('K-9', 'X', { typeId: typeId(edebiyat, 'Roman') }),
-        await add('K-9', 'X', { categoryId: 9999 }),
-      ].map((x) => x.status);
-      assert(r.join() === '400,400,400', r.join());
+      assert(roman.type.name === 'Roman' && !('category' in roman), JSON.stringify(a.data));
+      const no = await add('K-9', 'X', null);
+      const noShelf = await app.call('POST', '/api/books', { name: 'X', author: 'Y', barcode: 'K-9', typeId: id.Roman, shelfNumber: '' });
+      assert(no.status === 400 && no.data.message === 'Tür seçimi zorunludur.', JSON.stringify(no.data));
+      assert(noShelf.status === 400 && noShelf.data.message === 'Raf numarası zorunludur.', JSON.stringify(noShelf.data));
     });
 
     const names = async (qs) => (await app.call('GET', '/api/books?' + new URLSearchParams(qs))).data.items.map((b) => b.barcode).sort().join();
-    await test('Listede kategori/tür filtresi ve araması çalışır', async () => {
-      const t = String(typeId(edebiyat, 'Şiir'));
-      assert((await names({ category: edebiyat.id })) === 'K-1,K-4', 'kategori filtresi');
-      assert((await names({ category: edebiyat.id, bookType: t })) === 'K-4', 'tür filtresi');
-      assert((await names({ category: '__NONE__' })) === 'K-3', 'kategorisiz filtresi');
-      assert((await names({ q: 'siir' })) === 'K-4', 'genel arama (tür)');
-      assert((await names({ q: 'edebiyat calikusu' })) === 'K-1', 'genel arama (kategori + ad)');
-      assert((await names({ q: 'edeb', field: 'category' })) === 'K-1,K-4', 'kategori alanı');
+    await test('Listede tür filtresi ve araması çalışır', async () => {
+      // K-3: tür zorunlu olmadan önce kaydedilmiş kitap
+      const old = await add('K-3', 'Eski', id['Şiir']);
+      app.sql((db) => db.prepare('UPDATE "Books" SET "typeId" = NULL WHERE "id" = ?').run(old.data.book.id), false);
+      assert((await names({ bookType: id['Şiir'] })) === 'K-4', 'tür filtresi');
+      assert((await names({ bookType: '__NONE__' })) === 'K-3' && (await list()).none === 1, 'türsüz filtresi');
+      assert((await names({ q: 'siir' })) === 'K-4', 'genel arama');
+      assert((await names({ q: 'roman calikusu' })) === 'K-1', 'genel arama (tür + ad)');
       assert((await names({ q: 'roman', field: 'type' })) === 'K-1', 'tür alanı');
       assert((await names({ q: 'roman', field: 'name' })) === '', 'ad alanı türü bulmamalı');
-      const p = (await app.call('GET', `/api/print/books?kind=filtered&category=${edebiyat.id}&bookType=${t}`)).data;
-      assert(p.total === 1 && p.filters.includes('Kategori: Edebiyat') && p.filters.includes('Tür: Şiir'), JSON.stringify(p.filters));
+      assert((await names({ q: 'a1', field: 'shelf', bookType: id.Tarih })) === 'K-2', 'raf araması + tür filtresi');
+      const p = (await app.call('GET', '/api/print/books?kind=filtered&bookType=' + id['Şiir'])).data;
+      assert(p.total === 1 && p.filters.join() === 'Tür: Şiir', JSON.stringify(p.filters));
+      const h = (await app.call('POST', '/api/system/health/check/requiredFields')).data;
+      assert(h.status === 'warning' && h.affected === 1 && h.link.to === '/kitaplar?tur=__NONE__', JSON.stringify(h));
     });
 
-    await test('Kitap düzenlemede kategori değişir; alan gönderilmezse korunur; işlem geçmişine yazılır', async () => {
-      const base = { name: 'Çalıkuşu', author: 'Yazar', barcode: 'K-1' };
-      const same = await app.call('PUT', `/api/books/${roman.id}`, { ...base, author: 'R. N. Güntekin' }, 'duzenleyici');
-      assert(same.data.book.type?.name === 'Roman', 'gönderilmeyen tür silindi');
-      const moved = await app.call('PUT', `/api/books/${roman.id}`, { ...base, categoryId: tarih.id, typeId: typeId(tarih, 'Anı') });
-      assert(moved.data.book.type.name === 'Anı', JSON.stringify(moved.data));
+    await test('Toplu tür verme: seçilen kitaplar değişir, zaten o türde olan sayılmaz, geçmişe tek kayıt yazılır; eksik ve olmayan tür reddedilir', async () => {
+      const all = (await app.call('GET', '/api/books')).data.items;
+      const ids = ['K-1', 'K-2', 'K-3'].map((bc) => all.find((b) => b.barcode === bc).id);
+      const bulk = (ids, typeId, who) => app.call('POST', '/api/books/bulk-type', { ids, typeId }, who);
+      const bad = [await bulk(ids, null), await bulk(ids, 9999), await bulk([], id.Tarih), await bulk([99999], id.Tarih), await bulk(ids, id.Tarih, 'ekleyici')];
+      assert(bad.map((x) => x.status).join() === '400,400,400,404,403' && bad[0].data.message === 'Tür seçimi zorunludur.', JSON.stringify(bad.map((x) => x.data)));
+      assert((await names({ bookType: id.Tarih })) === 'K-2', 'reddedilen istek kaydedildi');
+      const r = await bulk([...ids, ids[0]], id.Tarih, 'duzenleyici');
+      assert(r.status === 200 && r.data.updated === 2 && r.data.unchanged === 1 && r.data.message === '2 kitabın türü "Tarih" olarak güncellendi.', JSON.stringify(r.data));
+      assert((await names({ bookType: id.Tarih })) === 'K-1,K-2,K-3' && (await list()).none === 0, 'türler');
+      const after = (await app.call('GET', '/api/books')).data.items;
+      const rest = (l) => JSON.stringify(l.map(({ type, updatedAt, ...b }) => b));
+      assert(rest(after) === rest(all), 'kitabın başka bilgisi değişti');
+      const log = (await app.call('GET', '/api/activity?action=BOOK_BULK_TYPE')).data.items;
+      assert(log.length === 1 && log[0].details.length === 2 && log[0].details[1].before === 'Tür Belirtilmemiş', JSON.stringify(log));
+      await bulk([ids[0]], id.Roman);
+    });
+
+    await test('Kitap düzenlemede tür değişir ve işlem geçmişine yazılır', async () => {
+      const r = await app.call('PUT', '/api/books/' + roman.id, { name: 'Çalıkuşu', author: 'Yazar', barcode: 'K-1', shelfNumber: 'A1', typeId: id['Anı'] }, 'duzenleyici');
+      assert(r.data.book.type.name === 'Anı', JSON.stringify(r.data));
       const log = (await app.call('GET', '/api/activity?action=BOOK_UPDATE&pageSize=1')).data.items[0];
-      assert(JSON.stringify(log).includes('Edebiyat') && JSON.stringify(log).includes('Anı'), 'işlem geçmişi');
-      await app.call('PUT', `/api/books/${roman.id}`, { ...base, categoryId: edebiyat.id, typeId: typeId(edebiyat, 'Roman') });
+      assert(JSON.stringify(log.details) === '[{"field":"Tür","before":"Roman","after":"Anı"}]', JSON.stringify(log.details));
     });
 
-    await test('Kullanılan kategori ve tür silinemez; tür adı değişince kitapta da değişir, adlar yer değiştirebilir', async () => {
-      assert((await app.call('DELETE', `/api/categories/${edebiyat.id}`)).status === 409, 'kullanılan kategori');
-      const keep = edebiyat.types.filter((t) => t.name !== 'Roman').map(({ id, name }) => ({ id, name }));
-      assert((await app.call('PUT', `/api/categories/${edebiyat.id}`, { name: 'Edebiyat', types: keep })).status === 409, 'kullanılan tür');
-      const swap = { Roman: 'Şiir', Şiir: 'Roman' };
-      const r = await app.call('PUT', `/api/categories/${edebiyat.id}`, {
-        name: 'Yazın',
-        types: edebiyat.types.filter((t) => t.name !== 'Hikâye').map((t) => ({ id: t.id, name: swap[t.name] })),
-      });
-      assert(r.status === 200, JSON.stringify(r.data));
-      const b = (await app.call('GET', `/api/books/${roman.id}`)).data;
-      assert(b.category.name === 'Yazın' && b.type.name === 'Şiir', JSON.stringify([b.category, b.type]));
-      const other = await app.call('PUT', `/api/categories/${tarih.id}`, { name: 'Tarih', types: [{ id: typeId(edebiyat, 'Roman'), name: 'Çalıntı' }] });
-      assert(other.status === 400, 'başka kategorinin türü taşınabildi');
-    });
-
-    await test('Boş kategori silinir', async () => {
-      const c = (await app.call('POST', '/api/categories', { name: 'Geçici', types: [{ name: 'A' }] })).data.category;
-      assert((await app.call('DELETE', `/api/categories/${c.id}`)).status === 200, 'silinemedi');
-      assert(app.sql((db) => db.prepare('SELECT COUNT(*) AS n FROM "CategoryTypes" WHERE "categoryId" = ?').get(c.id).n) === 0, 'türler kaldı');
+    await test('Kullanılan tür (kutudaki kitap dahil) silinemez, adı değişince kitapta da değişir; boş tür silinir', async () => {
+      assert((await app.call('PUT', '/api/types/' + id['Anı'], { name: 'Hatıra' })).status === 200, 'ad değişmedi');
+      assert((await app.call('GET', '/api/books/' + roman.id)).data.type.name === 'Hatıra', 'kitapta eski ad');
+      await app.call('DELETE', '/api/books/' + roman.id);
+      assert((await app.call('DELETE', '/api/types/' + id['Anı'])).status === 409, 'kullanılan tür silindi');
+      assert((await app.call('DELETE', '/api/types/' + id.Roman)).status === 200, 'boş tür silinemedi');
+      assert((await list()).items.map((t) => t.name).join() === 'Hatıra,Şiir,Tarih', 'liste');
     });
   } finally {
     await app.stop();
   }
 }
 
-/** Sürüm 1.6 veritabanı: kitaplar değişmeden yeni alanlar boş gelir */
+/** Verilen geçişler uygulanmamış eski bir veritabanı kurar */
+function oldDatabase(name, port, missing) {
+  const app = new App(name, port);
+  const old = path.join(app.dir, 'prisma');
+  fs.cpSync(path.join(BACKEND, 'prisma'), old, { recursive: true });
+  for (const m of missing) fs.rmSync(path.join(old, 'migrations', m), { recursive: true });
+  execSync(`npx prisma migrate deploy --schema "${path.join(old, 'schema.prisma')}"`, {
+    cwd: BACKEND,
+    env: { ...process.env, DATABASE_URL: 'file:' + app.db.replace(/\\/g, '/') },
+    stdio: 'ignore',
+  });
+  return app;
+}
+
 async function migrationTest() {
-  await test('1.6 → güncel sürüm: mevcut kitaplar korunur, kategori ve tür boş gelir, güncelleme öncesi yedek alınır', async () => {
-    const app = new App('surum-16', 3982);
-    const old = path.join(app.dir, 'prisma');
-    fs.cpSync(path.join(BACKEND, 'prisma'), old, { recursive: true });
-    for (const m of ['20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar']) fs.rmSync(path.join(old, 'migrations', m), { recursive: true });
-    execSync(`npx prisma migrate deploy --schema "${path.join(old, 'schema.prisma')}"`, {
-      cwd: BACKEND,
-      env: { ...process.env, DATABASE_URL: 'file:' + app.db.replace(/\\/g, '/') },
-      stdio: 'ignore',
-    });
+  await test('1.6 → güncel sürüm: mevcut kitaplar korunur, tür boş gelir, güncelleme öncesi yedek alınır', async () => {
+    const app = oldDatabase('surum-16', 3982, ['20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar', '20270101000000_tek_tur']);
     app.sql((db) => {
       const add = db.prepare(`INSERT INTO "Books" ("name", "author", "barcode", "searchKey", "authorKey", "shelfNumber", "updatedAt") VALUES (?, 'Yazar', ?, 'x', 'yazar', 'A1', 0)`);
       for (let i = 0; i < 50; i++) add.run('Kitap ' + i, 'E-' + i);
     }, false);
     await app.start();
     try {
-      const rows = app.sql((db) => db.prepare('SELECT "name", "barcode", "shelfNumber", "categoryId", "typeId" FROM "Books" ORDER BY "id"').all());
-      assert(rows.length === 50 && rows.every((r, i) => r.name === 'Kitap ' + i && r.barcode === 'E-' + i && r.shelfNumber === 'A1' && r.categoryId === null && r.typeId === null), 'kayıtlar');
+      const rows = app.sql((db) => db.prepare('SELECT "name", "barcode", "shelfNumber", "typeId" FROM "Books" ORDER BY "id"').all());
+      assert(rows.length === 50 && rows.every((r, i) => r.name === 'Kitap ' + i && r.barcode === 'E-' + i && r.shelfNumber === 'A1' && r.typeId === null), 'kayıtlar');
       assert(fs.readdirSync(app.backups).some((f) => f.startsWith('migration_oncesi_')), 'yedek yok');
+      assert(app.sql((db) => db.prepare(`SELECT COUNT(*) AS n FROM "ActivityLogs" WHERE "action" = 'TYPE_MERGE'`).get().n) === 0, 'boş taşıma kaydı');
+    } finally {
+      await app.stop();
+    }
+  });
+
+  await test('1.7.7 → güncel sürüm: kategoriler Tür alanına taşınır/birleşir, hiçbir kitap ve ödünç kaydı değişmez', async () => {
+    const app = oldDatabase('surum-177', 3988, ['20270101000000_tek_tur']);
+    app.sql((db) => {
+      db.exec(`
+        INSERT INTO "Categories" ("id", "name", "nameKey", "updatedAt") VALUES (1, 'Edebiyat', 'edebiyat', 0), (2, 'Çocuk', 'cocuk', 0), (3, 'Tarih', 'tarih', 0), (4, 'Boş Kategori', 'bos kategori', 0), (5, 'ŞİİR', 'siir', 0);
+        INSERT INTO "CategoryTypes" ("id", "categoryId", "name", "nameKey") VALUES (11, 1, 'Roman', 'roman'), (12, 1, 'Hikâye', 'hikaye'), (13, 2, 'HİKAYE', 'hikaye'), (14, 1, 'Şiir', 'siir'), (15, 3, 'Boş Tür', 'bos tur');`);
+      const add = db.prepare(`INSERT INTO "Books" ("id", "name", "author", "barcode", "shelfNumber", "status", "isArchived", "categoryId", "typeId", "searchKey", "authorKey", "updatedAt") VALUES (?, ?, 'Yazar', ?, ?, ?, ?, ?, ?, ?, 'yazar', 777)`);
+      const { bookSearchKey } = createRequire(import.meta.url)('../dist/utils/text.js');
+      for (const [id, name, barcode, shelfNumber, status, archived, category, type] of [
+        [1, 'Türlü "Tırnaklı"', 'T-1', 'A1', 'LOANED', 0, 1, 11],
+        [2, 'Çocuk Hikâyesi', 'T-2', 'A1', 'AVAILABLE', 0, 2, 13],
+        [3, 'Yalnız Kategori', 'T-3', null, 'AVAILABLE', 0, 3, null],
+        [4, 'Kategorisiz', 'T-4', 'B2', 'AVAILABLE', 0, null, null],
+        [5, 'Kutudaki', 'T-5', 'B2', 'AVAILABLE', 1, 5, null],
+      ]) {
+        add.run(id, name, barcode, shelfNumber, status, archived, category, type, bookSearchKey({ name, author: 'Yazar', barcode, shelfNumber }));
+      }
+      db.exec(`INSERT INTO "Loans" ("bookId", "studentFirstName", "studentLastName", "studentSchoolNumber", "dueDate", "updatedAt") VALUES (1, 'A', 'B', '1', 4102444800000, 0)`);
+    }, false);
+    const dump = 'SELECT "id", "name", "author", "barcode", "shelfNumber", "status", "condition", "isArchived", "createdAt", "updatedAt" FROM "Books" ORDER BY "id"';
+    const loans = 'SELECT * FROM "Loans"';
+    const read = (q) => JSON.stringify(app.sql((db) => db.prepare(q).all()));
+    const before = [read(dump), read(loans)];
+    await app.start();
+    try {
+      assert(read(dump) === before[0], 'kitap değişti: ' + before[0] + read(dump));
+      assert(read(loans) === before[1], 'ödünç kaydı değişti');
+      const got = app.sql((db) => db.prepare('SELECT t."name" AS n FROM "Books" b LEFT JOIN "BookTypes" t ON t."id" = b."typeId" ORDER BY b."id"').all()).map((r) => r.n);
+      assert(got.map(String).join() === 'Roman,Hikâye,Tarih,null,Şiir', got.join());
+      const types = app.sql((db) => db.prepare('SELECT "name" FROM "BookTypes" ORDER BY "id"').all()).map((r) => r.name).join();
+      assert(types === 'Roman,Hikâye,Şiir,Boş Tür,Edebiyat,Çocuk,Tarih,Boş Kategori', types);
+      const left = app.sql((db) => db.prepare(`SELECT COUNT(*) AS n FROM sqlite_master WHERE "name" LIKE 'Categor%'`).get().n);
+      const problems = app.sql((db) => [...db.prepare('PRAGMA foreign_key_check').all(), ...db.prepare('PRAGMA integrity_check').all().filter((r) => r.integrity_check !== 'ok')]);
+      assert(left === 0 && problems.length === 0, 'şema: ' + JSON.stringify(problems));
+      await app.setup();
+      const log = (await app.call('GET', '/api/activity?action=TYPE_MERGE')).data.items;
+      assert(log.length === 1 && log[0].details.length === 4 && /^4 kitabın/.test(log[0].description), JSON.stringify(log));
+      assert(JSON.stringify(log[0].details[0]) === JSON.stringify({ field: 'Türlü "Tırnaklı" (T-1)', before: 'Edebiyat → Roman', after: 'Roman' }), JSON.stringify(log[0].details));
+      assert((await app.call('POST', '/api/system/health/check/migrations')).data.status === 'ok', 'sistem kontrolü');
+      const edit = await app.call('PUT', '/api/books/4', { name: 'Kategorisiz', author: 'Yazar', barcode: 'T-4', shelfNumber: 'B2' });
+      assert(edit.status === 400 && edit.data.message === 'Tür seçimi zorunludur.', 'türsüz eski kitap türsüz kaydedildi');
     } finally {
       await app.stop();
     }
@@ -467,7 +519,8 @@ async function mailTests() {
   try {
     await app.setup();
     await app.staff('hepsi', { kitap_verme: true, kitap_alma: true, uye_yonetimi: true, kitap_ekleme: true, kitap_duzenleme: true });
-    for (let i = 1; i <= 3; i++) await app.call('POST', '/api/books', { name: 'Kitap ' + i, author: 'Yazar', barcode: 'P-' + i });
+    const typeId = await app.type('Roman');
+    for (let i = 1; i <= 3; i++) await app.call('POST', '/api/books', { name: 'Kitap ' + i, author: 'Yazar', barcode: 'P-' + i, shelfNumber: 'A1', typeId });
     const loan = (barcode, no) => app.call('POST', '/api/loans', { studentFirstName: 'Ayşe', studentLastName: 'Işık', studentSchoolNumber: no, barcode });
     assert((await loan('P-1', '10')).status === 201 && (await loan('P-2', '10')).status === 201, 'ödünç verilemedi');
 
@@ -686,7 +739,7 @@ async function mailTests() {
 // ---------------------------------------------------------------- Güncelleme
 /** GitHub yerine geçen yerel sunucu; mode: ok | limit | broken | missing | garbage */
 function githubServer() {
-  const gh = { mode: 'ok', tag: 'v99.1.0', assets: [], files: {}, requests: [], notes: '## Yenilikler\n- Kategori türleri' };
+  const gh = { mode: 'ok', tag: 'v99.1.0', assets: [], files: {}, requests: [], notes: '## Yenilikler\n- Kitap türleri' };
   const server = http.createServer((req, res) => {
     gh.requests.push(req);
     const file = gh.files[req.url];
@@ -761,12 +814,13 @@ async function yearReportTests() {
     // 2025-2026 yılı içinde kayıtlar
     await app.start(clockAt('2026-03-10T10:00:00'));
     await app.setup();
-    const cat = (await app.call('POST', '/api/categories', { name: 'Edebiyat', types: [{ name: 'Roman' }, { name: 'Şiir' }] })).data.category;
-    const type = (name) => cat.types.find((t) => t.name === name).id;
+    const types = { Roman: await app.type('Roman'), Şiir: await app.type('Şiir') };
     const ids = {};
-    for (const [barcode, name, t] of [['Y-1', 'Çalıkuşu', 'Roman'], ['Y-2', 'Safahat', 'Şiir'], ['Y-3', 'Atlas', null]]) {
-      ids[barcode] = (await app.call('POST', '/api/books', { name, author: 'Yazar', barcode, ...(t ? { categoryId: cat.id, typeId: type(t) } : {}) })).data.book.id;
+    for (const [barcode, name, t] of [['Y-1', 'Çalıkuşu', 'Roman'], ['Y-2', 'Safahat', 'Şiir'], ['Y-3', 'Atlas', 'Şiir']]) {
+      ids[barcode] = (await app.call('POST', '/api/books', { name, author: 'Yazar', barcode, shelfNumber: 'A1', typeId: types[t] })).data.book.id;
     }
+    // Y-3: tür zorunlu olmadan önce kaydedilmiş kitap
+    app.sql((db) => db.exec(`UPDATE "Books" SET "typeId" = NULL WHERE "barcode" = 'Y-3'`), false);
     // Kayıt tarihini veritabanı motoru gerçek saatle yazar; sunucunun saatine getirilir
     app.sql((db) => db.prepare('UPDATE "Books" SET "createdAt" = ?').run(new Date('2026-03-10T10:00:00').getTime()), false);
     await lend('Y-1', 'Ayşe', '10');
@@ -787,7 +841,6 @@ async function yearReportTests() {
       const s = r.summary;
       assert([s.totalBooks, s.totalMembers, s.loans, s.returns].join() === '3,2,4,4', JSON.stringify(s));
       assert(r.types.map((t) => t.name + t.count).join() === 'Roman2,Şiir1,Tür Belirtilmemiş1', JSON.stringify(r.types));
-      assert(!JSON.stringify(r).includes('Edebiyat'), 'kategori adı raporda');
       assert(r.topReaders.map((x) => x.name + x.count).join() === 'Ayşe Işık3,Ali Işık1' && r.topBooks[0].name === 'Çalıkuşu', JSON.stringify(r.topReaders));
     });
 
@@ -857,7 +910,7 @@ async function yearReportTests() {
       await at('2026-10-05T09:00:00');
       app.sql((db) => db.exec('DELETE FROM "Loans"; DELETE FROM "Books";'), false);
       await app.call('PUT', '/api/settings/school-year', { schoolYearStart: '09-15', schoolYearEnd: '06-20' });
-      await app.call('POST', '/api/books', { name: 'Yeni', author: 'Yazar', barcode: 'Y-9' });
+      await app.call('POST', '/api/books', { name: 'Yeni', author: 'Yazar', barcode: 'Y-9', shelfNumber: 'A1', typeId: types.Roman });
       const o = await options();
       assert(o.current === 2026 && o.years.map((y) => y.label + y.locked).join() === '2026-2027false,2025-2026true', JSON.stringify(o.years));
       assert(JSON.stringify((await report(2025)).data) === JSON.stringify(final), 'arşiv değişti');
@@ -907,7 +960,7 @@ async function updateTests() {
       gh.add('Setup.exe', Buffer.from('MZ-deneme'));
       const s = (await app.call('GET', '/api/update')).data;
       assert(s.current === VERSION && s.available && s.installed && s.release.version === '99.1.0', JSON.stringify(s));
-      assert(s.release.notes.includes('Kategori türleri') && s.release.package.name === 'Setup.exe', JSON.stringify(s.release));
+      assert(s.release.notes.includes('Kitap türleri') && s.release.package.name === 'Setup.exe', JSON.stringify(s.release));
       await app.call('GET', '/api/update');
       assert(gh.requests.length === 1, `GitHub isteği: ${gh.requests.length}`);
       const h = gh.requests[0].headers;
@@ -1006,7 +1059,7 @@ async function updateTests() {
 }
 
 console.log('Geçici test klasörü:', TMP);
-const ALL = { kategori: categoryTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, yillik: yearReportTests, guncelleme: updateTests };
+const ALL = { tur: typeTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, yillik: yearReportTests, guncelleme: updateTests };
 const wanted = process.argv.slice(2);
 const groups = Object.keys(ALL).filter((k) => !wanted.length || wanted.includes(k)).map((k) => ALL[k]);
 const results = await Promise.allSettled(groups.map((g) => g()));

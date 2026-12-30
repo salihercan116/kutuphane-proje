@@ -19,12 +19,18 @@ export const ACTION_LABELS: Record<string, string> = {
   LOAN_EXTEND: 'İade Süresi Uzatma',
   BOOK_SHELF: 'Raf Numarası Değiştirme',
   BOOK_BULK_SHELF: 'Toplu Raf Numarası Değiştirme',
+  BOOK_BULK_TYPE: 'Toplu Tür Değiştirme',
   SHELF_CREATE: 'Raf Oluşturma',
   SHELF_UPDATE: 'Raf Düzenleme',
   SHELF_DELETE: 'Raf Silme',
+  // Kategori kaldırılmadan önceki kayıtların etiketleri (yalnızca geçmişte görünür)
   CATEGORY_CREATE: 'Kategori Oluşturma',
   CATEGORY_UPDATE: 'Kategori Düzenleme',
   CATEGORY_DELETE: 'Kategori Silme',
+  TYPE_CREATE: 'Tür Ekleme',
+  TYPE_UPDATE: 'Tür Düzenleme',
+  TYPE_DELETE: 'Tür Silme',
+  TYPE_MERGE: 'Kategorilerin Türe Taşınması',
   BOOK_CONDITION: 'Kitap Durumu Değiştirme',
   INVENTORY_START: 'Kitap Sayımı Başlatma',
   INVENTORY_PAUSE: 'Kitap Sayımı Duraklatma',
@@ -187,7 +193,7 @@ export async function activityFilters() {
   const users = await prisma.activityLog.groupBy({ by: ['username'], where: { username: { not: '' } } });
   return {
     actions: Object.entries(ACTION_LABELS)
-      .filter(([k]) => k !== 'BOOK_ARCHIVE')
+      .filter(([k]) => k !== 'BOOK_ARCHIVE' && !k.startsWith('CATEGORY_'))
       .map(([value, label]) => ({ value, label })),
     users: users.map((u) => u.username).sort((a, b) => a.localeCompare(b, 'tr')),
   };

@@ -137,6 +137,9 @@
     @apply block w-full h-10 rounded border border-line bg-field px-3 text-13.5 text-ink placeholder:text-muted/70
       focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-subtle disabled:text-muted;
   }
+  .input[aria-invalid='true'] {
+    @apply border-danger focus:border-danger focus:ring-danger;
+  }
   /* Edge/Windows'un kendi şifre gösterme düğmesi gizlenir; yerine PasswordInput'taki göz simgesi kullanılır */
   .password-input::-ms-reveal,
   .password-input::-ms-clear {

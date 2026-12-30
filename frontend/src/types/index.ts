@@ -12,20 +12,15 @@ export interface PublicInfo {
   schoolLogo: string | null;
 }
 
-export interface CategoryType {
+export interface BookType {
   id: number;
   name: string;
   bookCount: number;
 }
 
-/** Kitap kategorisi ve türleri (Edebiyat → Roman, Hikâye, Şiir) */
-export interface Category extends CategoryType {
-  types: CategoryType[];
-}
-
-export interface CategoryList {
-  items: Category[];
-  /** Kategorisi belirtilmemiş kitap sayısı */
+export interface BookTypeList {
+  items: BookType[];
+  /** Türü belirtilmemiş kitap sayısı */
   none: number;
 }
 
@@ -35,7 +30,6 @@ export interface Book {
   author: string;
   barcode: string;
   shelfNumber: string | null;
-  category: { id: number; name: string } | null;
   type: { id: number; name: string } | null;
   status: BookStatus;
   condition: BookCondition;
@@ -275,6 +269,7 @@ export interface ImportRow {
   author: string;
   barcode: string;
   shelfNumber: string;
+  type: string;
   valid: boolean;
   errors: string[];
 }

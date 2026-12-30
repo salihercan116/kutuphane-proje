@@ -16,7 +16,7 @@ export const PERMISSION_OPTIONS: { key: Permission; label: string; hint: string;
   { key: 'kitap_alma', label: 'Kitap İade Alma', hint: 'Öğrenciden kitap iade alır.' },
   { key: 'uye_yonetimi', label: 'Üye (Öğrenci) Bilgisi Düzenleme', hint: 'Ödünç kaydındaki öğrenci bilgilerini ve iade tarihini düzeltir.' },
   { key: 'kitap_ekleme', label: 'Kitap Ekleme', hint: 'Kitap Gir ekranını ve Excel ile toplu kitap eklemeyi kullanır.', extra: true },
-  { key: 'kitap_duzenleme', label: 'Kitap Düzenleme', hint: 'Kitap bilgisi, durum, raf, kategori ve kitap sayımı işlemlerini yapar. Kitap silemez.', extra: true },
+  { key: 'kitap_duzenleme', label: 'Kitap Düzenleme', hint: 'Kitap bilgisi, durum, raf, tür ve kitap sayımı işlemlerini yapar. Kitap silemez.', extra: true },
 ];
 
 export const isAdmin = (user: SessionUser | null | undefined): boolean => user?.role === 'ADMIN';
@@ -32,7 +32,7 @@ export const canSeeLoans = (user: SessionUser | null | undefined): boolean => ca
 const PAGE_RULES: Record<string, (u: SessionUser) => boolean> = {
   '/kitap-gir': (u) => can(u, 'kitap_ekleme'),
   '/odunc-islemleri': (u) => can(u, 'kitap_verme', 'kitap_alma'),
-  '/kategoriler': (u) => can(u, 'kitap_duzenleme'),
+  '/turler': (u) => can(u, 'kitap_duzenleme'),
   '/kitap-sayimi': (u) => can(u, 'kitap_duzenleme'),
   '/geri-donusum-kutusu': isAdmin,
   '/raporlar': isAdmin,

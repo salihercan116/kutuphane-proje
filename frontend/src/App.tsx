@@ -6,7 +6,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import BookCreatePage from './pages/BookCreatePage';
 import BooksPage from './pages/BooksPage';
-import CategoriesPage from './pages/CategoriesPage';
+import TypesPage from './pages/TypesPage';
 import LoanDeskPage from './pages/LoanDeskPage';
 import ReportsPage from './pages/ReportsPage';
 import InventoryPage from './pages/InventoryPage';
@@ -45,7 +45,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="kitap-gir" element={<BookCreatePage />} />
         <Route path="kitaplar" element={<BooksPage />} />
-        <Route path="kategoriler" element={<CategoriesPage />} />
+        <Route path="turler" element={<TypesPage />} />
         <Route path="raf-yonetimi" element={<ShelvesPage />} />
         <Route path="raf-yonetimi/:id" element={<ShelfDetailPage />} />
         <Route path="odunc-islemleri" element={<LoanDeskPage />} />

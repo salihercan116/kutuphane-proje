@@ -29,11 +29,14 @@ interface Props {
   placeholder?: string;
   autoFocus?: boolean;
   large?: boolean;
+  /** Zorunlu alan boş bırakıldı */
+  invalid?: boolean;
+  required?: boolean;
 }
 
 /** Raf numarası alanı; kayıtlı raflar öneri olarak listelenir, yeni raf da yazılabilir */
 export const ShelfInput = forwardRef<HTMLInputElement, Props>(function ShelfInput(
-  { id, value, onChange, shelves, placeholder = 'Ör. 1, A1, B-05, RAF-12', autoFocus, large },
+  { id, value, onChange, shelves, placeholder = 'Ör. 1, A1, B-05, RAF-12', autoFocus, large, invalid, required },
   ref,
 ) {
   return (
@@ -50,6 +53,9 @@ export const ShelfInput = forwardRef<HTMLInputElement, Props>(function ShelfInpu
         spellCheck={false}
         placeholder={placeholder}
         autoFocus={autoFocus}
+        required={required}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-hata` : undefined}
       />
       <datalist id={`${id}-liste`}>
         {shelves.map((s) => (

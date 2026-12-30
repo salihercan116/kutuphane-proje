@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import * as c from '../controllers/category.controller';
+import * as c from '../controllers/type.controller';
 import { wrap } from '../controllers/helpers';
 import { requirePermission } from '../middlewares/permission';
 
-/** Kategoriler ve türleri: listeyi herkes okur, raflar gibi Kitap Düzenleme yetkisiyle değiştirilir */
+/** Kitap türleri: listeyi herkes okur, raflar gibi Kitap Düzenleme yetkisiyle değiştirilir */
 const r = Router();
 const canEdit = requirePermission('kitap_duzenleme');
 r.get('/', wrap(c.list));

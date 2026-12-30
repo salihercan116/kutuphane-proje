@@ -1,28 +1,28 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, FileDown, FileSpreadsheet, FilterX, History, Library, ListChecks, Pencil, Printer, RefreshCw, SlidersHorizontal, Tags, Trash2, X } from 'lucide-react';
 import { api, ApiError, download, qs } from '../services/api';
 import { fmtDate, fmtDateTime, fmtNumber } from '../services/format';
-import type { Book, BookCondition, BookDetail, Category, ConditionLog, Loan, Paged } from '../types';
+import type { Book, BookCondition, BookDetail, BookType, ConditionLog, Loan, Paged } from '../types';
 import { BarcodeInput } from '../components/BarcodeInput';
 import { BookImportPanel } from '../components/BookImportPanel';
-import { CATEGORY_NONE, CATEGORY_NONE_LABEL, categoryBody, CategorySelect, useCategories } from '../components/CategorySelect';
+import { SHELF_REQUIRED, TYPE_NONE, TYPE_REQUIRED, TypeSelect, useTypes } from '../components/TypeSelect';
 import { ConfirmDialog, InfoGrid, Modal } from '../components/Modal';
 import { PageTabs } from '../components/PageTabs';
 import { ShelfInput, useShelves } from '../components/ShelfInput';
 import {
   BookStatusBadge,
-  CategoryText,
   CONDITION_LABEL,
   EmptyRow,
+  Field,
   LoanStatusBadge,
   Notice,
   PageHeader,
   Pagination,
   SHELF_NONE,
-  SHELF_NONE_LABEL,
   ShelfText,
   Spinner,
+  TypeText,
 } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
@@ -62,7 +62,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
   const canEdit = can(user, 'kitap_duzenleme');
   // Kitap silme yetki olarak verilemez; sunucu da yalnızca yöneticiden kabul eder
   const canDelete = isAdmin(user);
-  // Başka ekranlardan gelen bağlantılar: ?ara=barkod/ad, ?durum=..., ?raf=..., ?kategori=...
+  // Başka ekranlardan gelen bağlantılar: ?ara=barkod/ad, ?durum=..., ?raf=..., ?tur=...
   const [searchParams] = useSearchParams();
   const initialQ = (searchParams.get('ara') || '').slice(0, 200);
   const [q, setQ] = useState(initialQ);
@@ -73,8 +73,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
     initialStatus && ['AVAILABLE', 'LOANED', 'DAMAGED', 'LOST'].includes(initialStatus) ? initialStatus : 'all',
   );
   const [shelf, setShelf] = useState((searchParams.get('raf') || '').slice(0, 40));
-  const [category, setCategory] = useState((searchParams.get('kategori') || '').slice(0, 20));
-  const [bookType, setBookType] = useState('');
+  const [bookType, setBookType] = useState((searchParams.get('tur') || '').slice(0, 20));
   const [author, setAuthor] = useState('');
   const [debouncedAuthor, setDebouncedAuthor] = useState('');
   const [from, setFrom] = useState('');
@@ -94,15 +93,15 @@ function BookList({ tabs }: { tabs: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState('');
 
-  // Toplu raf güncelleme
+  // Toplu raf ve tür güncelleme
   const [selected, setSelected] = useState<Map<number, Book>>(new Map());
   const [bulkShelf, setBulkShelf] = useState('');
-  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkType, setBulkType] = useState('');
+  const [bulkConfirm, setBulkConfirm] = useState<'shelf' | 'type' | null>(null);
 
   const toast = useToast();
   const { shelves, noShelf, reload: reloadShelves } = useShelves();
-  const { categories, noCategory, reload: reloadCategories } = useCategories();
-  const typeOptions = categories.find((c) => String(c.id) === category)?.types ?? [];
+  const { types, noType, loaded: typesLoaded, reload: reloadTypes } = useTypes();
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
@@ -117,8 +116,8 @@ function BookList({ tabs }: { tabs: ReactNode }) {
 
   /** Liste, yazdırma ve PDF aynı filtreleri kullanır */
   const filterParams = useMemo(
-    () => ({ q: debouncedQ, field, status, shelf, category, bookType, author: debouncedAuthor, from: dateError ? '' : from, to: dateError ? '' : to, sort }),
-    [debouncedQ, field, status, shelf, category, bookType, debouncedAuthor, from, to, sort, dateError],
+    () => ({ q: debouncedQ, field, status, shelf, bookType, author: debouncedAuthor, from: dateError ? '' : from, to: dateError ? '' : to, sort }),
+    [debouncedQ, field, status, shelf, bookType, debouncedAuthor, from, to, sort, dateError],
   );
 
   useEffect(() => setPage(1), [filterParams, pageSize]);
@@ -141,7 +140,6 @@ function BookList({ tabs }: { tabs: ReactNode }) {
     setField('all');
     setStatus('all');
     setShelf('');
-    setCategory('');
     setBookType('');
     setAuthor('');
     setDebouncedAuthor('');
@@ -172,7 +170,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
   const refreshAll = () => {
     load();
     reloadShelves();
-    reloadCategories();
+    reloadTypes();
   };
 
   const openView = async (id: number) => {
@@ -256,17 +254,20 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       return n;
     });
 
-  const doBulkShelf = async () => {
+  const bulkTypeName = types.find((t) => String(t.id) === bulkType)?.name ?? '';
+  const doBulk = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ message: string }>('/api/books/bulk-shelf', {
-        ids: [...selected.keys()],
-        shelfNumber: bulkShelf.trim() || null,
-      });
+      const ids = [...selected.keys()];
+      const r =
+        bulkConfirm === 'type'
+          ? await api.post<{ message: string }>('/api/books/bulk-type', { ids, typeId: Number(bulkType) })
+          : await api.post<{ message: string }>('/api/books/bulk-shelf', { ids, shelfNumber: bulkShelf.trim() });
       toast.success(r.message);
-      setBulkConfirm(false);
+      setBulkConfirm(null);
       setSelected(new Map());
       setBulkShelf('');
+      setBulkType('');
       refreshAll();
     } catch (e) {
       toast.error((e as Error).message);
@@ -275,10 +276,10 @@ function BookList({ tabs }: { tabs: ReactNode }) {
     }
   };
 
-  const filtered = !!(debouncedQ || status !== 'all' || shelf || category || bookType || debouncedAuthor || from || to);
+  const filtered = !!(debouncedQ || status !== 'all' || shelf || bookType || debouncedAuthor || from || to);
   const anyFilter = filtered || field !== 'all' || sort !== 'name_asc' || q || author;
   /** "Diğer Filtreler" altında kalan etkin alan sayısı */
-  const moreCount = [field !== 'all', bookType, author.trim(), from, to].filter(Boolean).length;
+  const moreCount = [field !== 'all', author.trim(), from, to].filter(Boolean).length;
   const shelfOptions = useMemo(() => shelves, [shelves]);
 
   return (
@@ -338,24 +339,16 @@ function BookList({ tabs }: { tabs: ReactNode }) {
           <BarcodeInput id="search" value={q} onChange={setQ} onScan={onScan} large={false} placeholder="Yazın veya barkod okutun" />
         </div>
         <div>
-          <label className="label" htmlFor="category-filter">Kategori</label>
-          <select
-            id="category-filter"
-            className="input"
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setBookType('');
-            }}
-          >
+          <label className="label" htmlFor="type-filter">Tür</label>
+          <select id="type-filter" className="input" value={bookType} onChange={(e) => setBookType(e.target.value)}>
             <option value="">Tümü</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({fmtNumber(c.bookCount)})
+            {types.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({fmtNumber(t.bookCount)})
               </option>
             ))}
-            <option value={CATEGORY_NONE}>
-              {CATEGORY_NONE_LABEL} ({fmtNumber(noCategory)})
+            <option value={TYPE_NONE}>
+              Belirtilmemiş ({fmtNumber(noType)})
             </option>
           </select>
         </div>
@@ -369,7 +362,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               </option>
             ))}
             <option value={SHELF_NONE}>
-              {SHELF_NONE_LABEL} ({fmtNumber(noShelf)})
+              Belirtilmemiş ({fmtNumber(noShelf)})
             </option>
           </select>
         </div>
@@ -430,21 +423,9 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               <option value="name">Kitap adı</option>
               <option value="author">Yazar adı</option>
               <option value="barcode">Barkod kodu</option>
-              <option value="category">Kategori</option>
               <option value="type">Tür</option>
               <option value="shelf">Raf numarası</option>
               <option value="status">Kitap durumu</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="type-filter">Tür</label>
-            <select id="type-filter" className="input" value={bookType} onChange={(e) => setBookType(e.target.value)} disabled={!typeOptions.length}>
-              <option value="">{typeOptions.length ? 'Tüm türler' : category ? 'Tür yok' : 'Kategori seçin'}</option>
-              {typeOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({fmtNumber(t.bookCount)})
-                </option>
-              ))}
             </select>
           </div>
           <div>
@@ -474,20 +455,42 @@ function BookList({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
 
-      {/* Toplu raf güncelleme çubuğu */}
+      {/* Toplu tür ve raf güncelleme çubuğu */}
       {selected.size > 0 && (
-        <div className="flex flex-wrap items-end gap-3 mb-4 p-3 border border-line rounded bg-subtle">
-          <div className="text-13.5 font-semibold self-center mr-2">{fmtNumber(selected.size)} kitap seçildi</div>
-          <div className="w-52">
-            <label className="label" htmlFor="bulk-shelf">Yeni raf numarası</label>
-            <ShelfInput id="bulk-shelf" value={bulkShelf} onChange={setBulkShelf} shelves={shelves} placeholder="Boş = Raf Belirtilmemiş" />
+        <div className="mb-4 p-3 border border-line rounded bg-subtle">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="text-13.5 font-semibold">{fmtNumber(selected.size)} kitap seçildi</div>
+            <button className="btn-secondary" onClick={() => setSelected(new Map())}>
+              <X size={16} /> Seçimi Temizle
+            </button>
           </div>
-          <button className="btn-primary" onClick={() => setBulkConfirm(true)}>
-            <Library size={16} /> Seçilenlerin Rafını Güncelle
-          </button>
-          <button className="btn-secondary" onClick={() => setSelected(new Map())}>
-            <X size={16} /> Seçimi Temizle
-          </button>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div>
+              <label className="label" htmlFor="bulk-type">Yeni tür</label>
+              <div className="flex gap-2">
+                <select id="bulk-type" className="input min-w-0" value={bulkType} onChange={(e) => setBulkType(e.target.value)}>
+                  <option value="">Tür seçin</option>
+                  {types.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn-primary shrink-0" onClick={() => setBulkConfirm('type')} disabled={!bulkType}>
+                  <Tags size={16} /> Türü Güncelle
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="bulk-shelf">Yeni raf numarası</label>
+              <div className="flex gap-2">
+                <ShelfInput id="bulk-shelf" value={bulkShelf} onChange={setBulkShelf} shelves={shelves} />
+                <button className="btn-primary shrink-0" onClick={() => setBulkConfirm('shelf')} disabled={!bulkShelf.trim()}>
+                  <Library size={16} /> Rafı Güncelle
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -513,7 +516,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
               <th className="w-16">Sıra No</th>
               <th>Kitap Adı</th>
               <th>Yazar Adı</th>
-              <th>Kategori / Tür</th>
+              <th>Tür</th>
               <th>Barkod Kodu</th>
               <th>Raf Numarası</th>
               <th>Kitap Durumu</th>
@@ -548,7 +551,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
                   <td className="font-medium">{b.name}</td>
                   <td>{b.author}</td>
                   <td>
-                    <CategoryText book={b} />
+                    <TypeText type={b.type} />
                   </td>
                   <td className="font-mono">{b.barcode}</td>
                   <td className="whitespace-nowrap">
@@ -607,8 +610,7 @@ function BookList({ tabs }: { tabs: ReactNode }) {
                 ['Kitap Adı', view.name],
                 ['Yazar Adı', view.author],
                 ['Kitap Barkod Kodu', <span className="font-mono">{view.barcode}</span>],
-                ['Kategori', view.category?.name ?? <span className="text-muted italic">{CATEGORY_NONE_LABEL}</span>],
-                ['Tür', view.type?.name ?? <span className="text-muted italic">Tür Belirtilmemiş</span>],
+                ['Tür', <TypeText type={view.type} />],
                 ['Raf Numarası', <ShelfText shelf={view.shelfNumber} />],
                 ['Kitap Durumu', <BookStatusBadge status={view.status} condition={view.condition} />],
                 ['Kayıt Tarihi', fmtDateTime(view.createdAt)],
@@ -647,7 +649,9 @@ function BookList({ tabs }: { tabs: ReactNode }) {
         <EditBookModal
           book={edit}
           shelves={shelves}
-          categories={categories}
+          types={types}
+          typesLoaded={typesLoaded}
+          onTypeAdded={reloadTypes}
           onClose={() => setEdit(null)}
           onSaved={() => {
             setEdit(null);
@@ -681,24 +685,17 @@ function BookList({ tabs }: { tabs: ReactNode }) {
       />
 
       <ConfirmDialog
-        open={bulkConfirm}
-        title="Toplu Raf Güncelleme"
+        open={!!bulkConfirm}
+        title={bulkConfirm === 'type' ? 'Toplu Tür Güncelleme' : 'Toplu Raf Güncelleme'}
         busy={busy}
-        confirmText="Rafı Güncelle"
-        onClose={() => setBulkConfirm(false)}
-        onConfirm={doBulkShelf}
+        confirmText={bulkConfirm === 'type' ? 'Türü Güncelle' : 'Rafı Güncelle'}
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={doBulk}
         message={
           <>
             <p>
-              Seçilen <b>{fmtNumber(selected.size)}</b> kitabın raf numarası{' '}
-              {bulkShelf.trim() ? (
-                <>
-                  <b className="font-mono">{bulkShelf.trim()}</b> olarak
-                </>
-              ) : (
-                <b>"{SHELF_NONE_LABEL}"</b>
-              )}{' '}
-              güncellenecek.
+              Seçilen <b>{fmtNumber(selected.size)}</b> kitabın {bulkConfirm === 'type' ? 'türü' : 'raf numarası'}{' '}
+              {bulkConfirm === 'type' ? <b>{bulkTypeName}</b> : <b className="font-mono">{bulkShelf.trim()}</b>} olarak güncellenecek.
             </p>
             <p className="mt-2 text-muted">Kitapların diğer bilgileri ve ödünç durumları değişmez.</p>
           </>
@@ -858,30 +855,42 @@ function ConditionHistory({ logs }: { logs: ConditionLog[] }) {
 function EditBookModal({
   book,
   shelves,
-  categories,
+  types,
+  typesLoaded,
+  onTypeAdded,
   onClose,
   onSaved,
 }: {
   book: Book;
   shelves: { shelf: string; count: number }[];
-  categories: Category[];
+  types: BookType[];
+  typesLoaded: boolean;
+  onTypeAdded: () => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [name, setName] = useState(book.name);
-  const [category, setCategory] = useState({ category: String(book.category?.id ?? ''), type: String(book.type?.id ?? '') });
+  const [type, setType] = useState(String(book.type?.id ?? ''));
+  const [checked, setChecked] = useState(false);
   const [author, setAuthor] = useState(book.author);
   const [barcode, setBarcode] = useState(book.barcode);
   const [shelf, setShelf] = useState(book.shelfNumber ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const typeError = checked && !type ? TYPE_REQUIRED : undefined;
+  const shelfError = checked && !shelf.trim() ? SHELF_REQUIRED : undefined;
 
   const save = async (e?: FormEvent) => {
     e?.preventDefault();
     setError('');
+    setChecked(true);
     if (!name.trim() || !author.trim() || !barcode.trim()) {
       setError('Kitap adı, yazar adı ve barkod kodu zorunludur.');
+      return;
+    }
+    if (!type || !shelf.trim()) {
+      document.getElementById(type ? 'e-shelf' : 'e-type')?.focus();
       return;
     }
     setBusy(true);
@@ -890,9 +899,8 @@ function EditBookModal({
         name,
         author,
         barcode: barcode.trim(),
-        shelfNumber: shelf.trim() || null,
-        // Kategori listesi yüklenemediyse kitabın kayıtlı kategorisi değiştirilmez
-        ...(categories.length ? categoryBody(category) : {}),
+        shelfNumber: shelf.trim(),
+        typeId: Number(type),
       });
       toast.success(r.message);
       onSaved();
@@ -919,26 +927,29 @@ function EditBookModal({
         </>
       }
     >
-      <form onSubmit={save} className="space-y-4">
-        <div>
-          <label className="label" htmlFor="e-name">Kitap Adı</label>
+      <form onSubmit={save} className="space-y-4" noValidate>
+        <Field label="Kitap Adı" htmlFor="e-name">
           <input id="e-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        </div>
-        <div>
-          <label className="label" htmlFor="e-author">Yazar Adı</label>
+        </Field>
+        <Field label="Yazar Adı" htmlFor="e-author">
           <input id="e-author" className="input" value={author} onChange={(e) => setAuthor(e.target.value)} />
-        </div>
-        <CategorySelect idPrefix="e" value={category} onChange={setCategory} categories={categories} />
-        <div>
-          <label className="label" htmlFor="e-barcode">Kitap Barkod Kodu</label>
+        </Field>
+        <TypeSelect
+          id="e-type"
+          value={type}
+          onChange={setType}
+          // Liste yüklenemediyse kitabın kayıtlı türü seçenek olarak kalır
+          types={types.length || !book.type ? types : [book.type]}
+          loaded={typesLoaded}
+          onTypeAdded={onTypeAdded}
+          error={typeError}
+        />
+        <Field label="Kitap Barkod Kodu" htmlFor="e-barcode">
           <input id="e-barcode" className="input font-mono" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="e-shelf">
-            Raf Numarası <span className="text-muted font-normal">(boş = {SHELF_NONE_LABEL})</span>
-          </label>
-          <ShelfInput id="e-shelf" value={shelf} onChange={setShelf} shelves={shelves} />
-        </div>
+        </Field>
+        <Field label="Raf Numarası" htmlFor="e-shelf" error={shelfError}>
+          <ShelfInput id="e-shelf" value={shelf} onChange={setShelf} shelves={shelves} invalid={!!shelfError} required />
+        </Field>
         {error && <Notice kind="error">{error}</Notice>}
         <button type="submit" className="hidden" />
       </form>
