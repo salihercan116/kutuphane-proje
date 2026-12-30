@@ -2496,7 +2496,7 @@ async function v14Tests() {
 function dropV17(db) {
   db.exec('DROP INDEX "Books_categoryId_idx"; DROP INDEX "Books_typeId_idx"; ALTER TABLE "Books" DROP COLUMN "typeId"; ALTER TABLE "Books" DROP COLUMN "categoryId";');
   db.exec('DROP TABLE "CategoryTypes"; DROP TABLE "Categories"; DROP TABLE "MailSettings";');
-  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name = '20261229000000_kategori_eposta'`);
+  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name IN ('20261229000000_kategori_eposta', '20261230000000_otomatik_eposta')`);
 }
 
 /** Ekleme/düzenleme ayrımını geri alır: tek "kitap_yonetimi" sütunu kalır (sürüm 1.4 ve 1.5) */

@@ -13,11 +13,12 @@ import {
   restoreBackup,
   updateBackupSettings,
 } from '../services/backup.service';
-import { mailBackupStatus, sendBackupNow, updateMailSettings } from '../services/mailbackup.service';
+import { mailBackupStatus, sendBackupNow, updateMailAuto, updateMailSettings } from '../services/mailbackup.service';
 import { logActivity } from '../services/activity.service';
 import {
   backupFileQuerySchema,
   backupSettingsSchema,
+  mailAutoSchema,
   mailSendSchema,
   mailSettingsSchema,
   reportQuerySchema,
@@ -170,6 +171,11 @@ export async function mailBackupInfo(_req: Request, res: Response) {
 export async function saveMailBackup(req: Request, res: Response) {
   const status = await updateMailSettings(mailSettingsSchema.parse(req.body), req.user!.id);
   res.json({ status, message: 'E-posta yedekleme ayarları kaydedildi.' });
+}
+
+export async function saveMailAuto(req: Request, res: Response) {
+  const status = await updateMailAuto(mailAutoSchema.parse(req.body), req.user!.id);
+  res.json({ status, message: status.frequencyDays ? 'Otomatik e-posta yedeği ayarlandı.' : 'Otomatik e-posta yedeği kapatıldı.' });
 }
 
 export async function sendMailBackup(req: Request, res: Response) {

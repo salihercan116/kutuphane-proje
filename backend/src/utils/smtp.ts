@@ -13,7 +13,7 @@ export type Mail = { from: string; to: string; subject: string; text: string; at
 /** Kullanıcıya gösterilebilecek açıklaması olan gönderim hatası */
 export class MailError extends Error {
   /** passwordRejected: e-posta hesabının şifresi yeniden istenmeli */
-  constructor(message: string, readonly passwordRejected = false) {
+  constructor(message: string, readonly passwordRejected = false, readonly reason = passwordRejected ? 'uygulama şifresi geçersiz' : 'e-posta sunucusu kabul etmedi') {
     super(message);
   }
 }
@@ -137,7 +137,8 @@ function describe(e: unknown): MailError {
   if (e instanceof MailError) return e;
   const code = (e as NodeJS.ErrnoException)?.code ?? '';
   if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EPIPE'].includes(code)) {
-    return new MailError('E-posta sunucusuna ulaşılamadı, internet bağlantınızı kontrol edin.');
+    const offline = ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH'].includes(code);
+    return new MailError('E-posta sunucusuna ulaşılamadı, internet bağlantınızı kontrol edin.', false, offline ? 'internet bağlantısı yok' : 'e-posta sunucusuna ulaşılamadı');
   }
   if (/CERT|SELF_SIGNED|ISSUER|ALTNAME/.test(code)) return new MailError('E-posta sunucusunun güvenlik sertifikası doğrulanamadı.');
   if (/SSL|TLS/.test(code)) return new MailError(INSECURE);
@@ -145,7 +146,7 @@ function describe(e: unknown): MailError {
 }
 
 function rejected(step: string, r: Reply): MailError {
-  if (r.code === 552 || /size|too large/i.test(r.lines.join(' '))) return new MailError('Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük.');
+  if (r.code === 552 || /size|too large/i.test(r.lines.join(' '))) return new MailError('Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük.', false, 'yedek dosyası çok büyük');
   return new MailError(`E-posta sunucusu ${step} kabul etmedi (kod ${r.code}).`);
 }
 
@@ -207,7 +208,7 @@ export const sendMail = (server: SmtpServer, mail: Mail) =>
     const message = buildMessage(mail);
     const limit = Number(/^SIZE\s+(\d+)/im.exec(hello.lines.join('\n'))?.[1] ?? 0);
     if (limit && message.length > limit) {
-      throw new MailError(`Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük (en fazla ${Math.floor(limit / 1024 / 1024)} MB).`);
+      throw new MailError(`Yedek dosyası e-posta sunucusunun kabul ettiği boyuttan büyük (en fazla ${Math.floor(limit / 1024 / 1024)} MB).`, false, 'yedek dosyası çok büyük');
     }
     await login(c, hello, server);
     await expect(c.send(`MAIL FROM:<${mail.from}>`), 250, 'gönderici adresini');

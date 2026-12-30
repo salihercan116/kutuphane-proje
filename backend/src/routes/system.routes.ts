@@ -26,6 +26,7 @@ r.get('/backup/list', requireRole('ADMIN'), wrap(c.backups));
 r.get('/backup/status', requireRole('ADMIN'), wrap(c.backupStatusInfo));
 r.get('/backup/mail', requireRole('ADMIN'), wrap(c.mailBackupInfo));
 r.put('/backup/mail', requireRole('ADMIN'), wrap(c.saveMailBackup));
+r.put('/backup/mail/auto', requireRole('ADMIN'), wrap(c.saveMailAuto));
 r.post('/backup/mail/send', requireRole('ADMIN'), wrap(c.sendMailBackup));
 r.get('/backup/download', requireRole('ADMIN'), wrap(c.downloadBackup));
 r.post('/backup', requireRole('ADMIN'), wrap(c.createBackupNow));

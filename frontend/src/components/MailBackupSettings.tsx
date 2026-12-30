@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { api, ApiError } from '../services/api';
+import { fmtDateTime } from '../services/format';
 import type { MailBackupStatus } from '../types';
 import { PasswordInput } from './PasswordInput';
+import { Switch } from './Switch';
+import { useToast } from './Toast';
 import { Notice, Spinner } from './ui';
 
 type Form = { fromAddress: string; toAddress: string; adminPassword: string; mailPassword: string };
+
+const PERIODS = [
+  { days: 1, label: 'Her gün' },
+  { days: 7, label: 'Haftada bir' },
+  { days: 30, label: 'Ayda bir' },
+];
+const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
@@ -33,6 +43,10 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
   const [mailPasswordWrong, setMailPasswordWrong] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Anahtar kapalıyken seçilen periyot; açılınca kullanılır */
+  const [period, setPeriod] = useState(1);
+  const [savingAuto, setSavingAuto] = useState(false);
+  const toast = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
 
   // Küçük ekranda düğmenin altındaki sonuç görünür alana getirilir
@@ -43,6 +57,7 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
   const load = async () => {
     const s = await api.get<MailBackupStatus>('/api/backup/mail');
     setStatus(s);
+    if (s.frequencyDays) setPeriod(s.frequencyDays);
     return s;
   };
   useEffect(() => {
@@ -50,6 +65,14 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
       .then((s) => setForm((f) => ({ ...f, fromAddress: s.fromAddress, toAddress: s.toAddress })))
       .catch((e) => setResult({ ok: false, text: (e as Error).message }));
   }, []);
+
+  // Ekran açıkken giden otomatik yedek durum satırında görünsün
+  const automatic = !!status?.frequencyDays;
+  useEffect(() => {
+    if (!automatic) return;
+    const t = setInterval(() => load().catch(() => undefined), 60_000);
+    return () => clearInterval(t);
+  }, [automatic]);
 
   if (!status) return result ? <Notice kind="error">{result.text}</Notice> : <Spinner />;
 
@@ -98,15 +121,17 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
     if (!Object.keys(found).length) send();
   };
 
-  /** Önceki sürümde açılmış otomatik gönderim yalnızca kapatılabilir */
-  const stopAutomatic = async () => {
+  /** Anahtar, periyot ve saat değişince hemen kaydedilir */
+  const saveAuto = async (frequencyDays: number, autoTime: string) => {
+    setSavingAuto(true);
     try {
-      const { host, port, security, username, fromAddress, toAddress } = status;
-      const r = await api.put<{ status: MailBackupStatus }>('/api/backup/mail', { host, port, security, username, fromAddress, toAddress, frequencyDays: 0 });
+      const r = await api.put<{ status: MailBackupStatus; message: string }>('/api/backup/mail/auto', { frequencyDays, autoTime });
       setStatus(r.status);
-      setResult({ ok: true, text: 'Otomatik gönderim kapatıldı.' });
+      toast.success(r.message);
     } catch (e) {
-      setResult({ ok: false, text: (e as Error).message });
+      toast.error((e as Error).message);
+    } finally {
+      setSavingAuto(false);
     }
   };
 
@@ -149,14 +174,46 @@ export function MailBackupSettings({ onSent }: { onSent: () => void }) {
         {result && <Notice kind={result.ok ? 'success' : 'error'}>{result.text}</Notice>}
       </div>
 
-      {status.frequencyDays > 0 && (
-        <p className="text-13 text-muted">
-          {status.frequencyDays === 1 ? 'Günlük' : 'Haftalık'} otomatik gönderim açık.{' '}
-          <button type="button" className="font-medium text-info hover:underline" onClick={stopAutomatic}>
-            Kapat
-          </button>
+      <div className="border-t border-line pt-5 space-y-2">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Switch checked={automatic} disabled={savingAuto} onChange={(on) => saveAuto(on ? period : 0, status.autoTime)} label="Otomatik e-posta yedekleme">
+            Otomatik e-posta yedekleme
+          </Switch>
+          <div className="flex items-center gap-2">
+            <select
+              className="input h-8 w-auto text-13"
+              aria-label="Otomatik yedek periyodu"
+              value={period}
+              disabled={!automatic || savingAuto}
+              onChange={(e) => {
+                setPeriod(Number(e.target.value));
+                saveAuto(Number(e.target.value), status.autoTime);
+              }}
+            >
+              {PERIODS.map((p) => (
+                <option key={p.days} value={p.days}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="input h-8 w-auto text-13"
+              aria-label="Otomatik yedek saati"
+              value={status.autoTime}
+              disabled={!automatic || savingAuto}
+              onChange={(e) => saveAuto(period, e.target.value)}
+            >
+              {(HOURS.includes(status.autoTime) ? HOURS : [status.autoTime, ...HOURS]).map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <p className="text-12 text-muted" data-testid="otomatik-durum">
+          Son otomatik yedek: {status.lastAutoSentAt ? fmtDateTime(status.lastAutoSentAt) : 'Henüz gönderilmedi'}
+          {status.autoError && <span className="text-danger"> · Son deneme başarısız ({status.autoError})</span>}
         </p>
-      )}
+      </div>
     </form>
   );
 }

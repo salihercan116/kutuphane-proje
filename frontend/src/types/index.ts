@@ -186,7 +186,13 @@ export interface MailBackupStatus {
   username: string;
   fromAddress: string;
   toAddress: string;
+  /** Otomatik gönderim: 0 = kapalı, 1 = her gün, 7 = haftada bir, 30 = ayda bir */
   frequencyDays: number;
+  autoTime: string;
+  nextAutoAt: string | null;
+  lastAutoSentAt: string | null;
+  /** Son otomatik deneme başarısızsa kısa nedeni */
+  autoError: string | null;
   lastSentAt: string | null;
   lastError: string | null;
   lastErrorAt: string | null;

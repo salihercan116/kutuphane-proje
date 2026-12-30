@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** Aç/kapat anahtarı; yanındaki yazıya tıklamak da anahtarı çevirir */
-export function Switch({ checked, onChange, label, children }: { checked: boolean; onChange: (v: boolean) => void; label: string; children: ReactNode }) {
+export function Switch({ checked, onChange, label, disabled, children }: { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: string; children: ReactNode }) {
   return (
     <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
       <button
@@ -9,6 +9,7 @@ export function Switch({ checked, onChange, label, children }: { checked: boolea
         role="switch"
         aria-checked={checked}
         aria-label={label}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${checked ? 'bg-primary border-primary' : 'bg-subtle border-line'}`}
       >

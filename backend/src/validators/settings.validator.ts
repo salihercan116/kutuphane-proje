@@ -57,7 +57,7 @@ const mailAddress = (label: string) =>
     .max(200, `${label} çok uzun.`)
     .regex(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, `${label} geçerli bir e-posta adresi olmalıdır.`);
 
-/** E-postaya yedekleme: gönderici (SMTP) bilgileri, hedef adres ve otomatik gönderim sıklığı */
+/** E-postaya yedekleme: gönderici (SMTP) bilgileri ve hedef adres */
 export const mailSettingsSchema = z.object({
   host: z
     .string({ required_error: 'E-posta sunucusu zorunludur.' })
@@ -71,11 +71,17 @@ export const mailSettingsSchema = z.object({
   password: z.string().max(200, 'E-posta şifresi çok uzun.').optional(),
   fromAddress: mailAddress('Gönderen adresi'),
   toAddress: mailAddress('Alıcı adresi'),
-  frequencyDays: z.union([z.literal(0), z.literal(1), z.literal(7)], {
-    errorMap: () => ({ message: 'Otomatik gönderim Kapalı, Günlük veya Haftalık olmalıdır.' }),
-  }),
 });
 export type MailSettingsInput = z.infer<typeof mailSettingsSchema>;
+
+/** Otomatik e-posta yedeği: periyot (0 = kapalı) ve saat */
+export const mailAutoSchema = z.object({
+  frequencyDays: z.union([z.literal(0), z.literal(1), z.literal(7), z.literal(30)], {
+    errorMap: () => ({ message: 'Periyot Her gün, Haftada bir veya Ayda bir olmalıdır.' }),
+  }),
+  autoTime: z.string({ required_error: 'Saat zorunludur.' }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Saat geçersiz.'),
+});
+export type MailAutoInput = z.infer<typeof mailAutoSchema>;
 
 /** Yedek Al ve Gönder: mailPassword yalnızca gönderen adres ilk kez kullanılırken gelir */
 export const mailSendSchema = z.object({

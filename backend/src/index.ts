@@ -7,7 +7,7 @@ import { getSettings } from './services/settings.service';
 import { applyPendingMigrations } from './migrate';
 import { recordAppVersion, syncAll } from './services/sync.service';
 import { startBackupScheduler, waitForBackupIdle } from './services/backup.service';
-import { runMailBackupIfDue } from './services/mailbackup.service';
+import { startMailScheduler } from './services/mailbackup.service';
 import { cleanupUpdateFiles } from './services/update.service';
 
 async function main() {
@@ -55,7 +55,8 @@ async function main() {
       exec(`start "" "http://localhost:${config.port}"`);
     }
     // Otomatik yedekleme: açılıştan kısa süre sonra (kaçırılan yedek varsa) ve ardından saatte bir denetlenir
-    startBackupScheduler(runMailBackupIfDue);
+    startBackupScheduler();
+    startMailScheduler();
     cleanupUpdateFiles();
   });
 

@@ -456,19 +456,13 @@ export async function waitForBackupIdle(maxMs = 30000) {
   while ((backupRunning || restoring) && Date.now() < end) await new Promise((r) => setTimeout(r, 200));
 }
 
-/**
- * Uygulama açılışından kısa süre sonra ve ardından saatte bir yedekleme zamanını denetler.
- * afterBackup: aynı düzende, yerel yedekten sonra çalışacak iş (e-postaya yedekleme)
- */
-export function startBackupScheduler(afterBackup?: () => Promise<unknown>) {
+/** Uygulama açılışından kısa süre sonra ve ardından saatte bir yedekleme zamanını denetler. */
+export function startBackupScheduler() {
   cleanupStaleTemp();
   const delay = Number(process.env.AUTO_BACKUP_DELAY_MS ?? 15000);
   const interval = Number(process.env.AUTO_BACKUP_INTERVAL_MS ?? 60 * 60 * 1000);
   const tick = () => {
-    runAutoBackupIfDue()
-      .catch(() => undefined)
-      .then(afterBackup)
-      .catch(() => undefined);
+    runAutoBackupIfDue().catch(() => undefined);
   };
   const first = setTimeout(tick, Number.isFinite(delay) && delay >= 0 ? delay : 15000);
   first.unref();

@@ -307,8 +307,15 @@ model MailSetting {
   passwordEnc   String?
   fromAddress   String    @default("")
   toAddress     String    @default("")
-  /// Otomatik gönderim: 0 = kapalı, 1 = günlük, 7 = haftalık
+  /// Otomatik gönderim: 0 = kapalı, 1 = her gün, 7 = haftada bir, 30 = ayda bir
   frequencyDays Int       @default(0)
+  /// Otomatik gönderim saati (SS:DD)
+  autoTime      String    @default("18:00")
+  /// Sıradaki otomatik gönderim; geçmişteyse ilk fırsatta gönderilir
+  nextAutoAt    DateTime?
+  lastAutoSentAt DateTime?
+  /// Son otomatik denemenin kısa hata nedeni; başarıda silinir
+  autoError     String?
   lastSentAt    DateTime?
   lastError     String?
   lastErrorAt   DateTime?

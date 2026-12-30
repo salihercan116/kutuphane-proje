@@ -351,7 +351,7 @@ async function migrationTest() {
     const app = new App('surum-16', 3982);
     const old = path.join(app.dir, 'prisma');
     fs.cpSync(path.join(BACKEND, 'prisma'), old, { recursive: true });
-    fs.rmSync(path.join(old, 'migrations', '20261229000000_kategori_eposta'), { recursive: true });
+    for (const m of ['20261229000000_kategori_eposta', '20261230000000_otomatik_eposta']) fs.rmSync(path.join(old, 'migrations', m), { recursive: true });
     execSync(`npx prisma migrate deploy --schema "${path.join(old, 'schema.prisma')}"`, {
       cwd: BACKEND,
       env: { ...process.env, DATABASE_URL: 'file:' + app.db.replace(/\\/g, '/') },
@@ -454,10 +454,13 @@ async function mailTests() {
     username: 'kutuphane@okul.test',
     fromAddress: 'kutuphane@okul.test',
     toAddress: 'mudur@okul.test',
-    frequencyDays: 0,
     ...o,
   });
   const save = (o) => app.call('PUT', '/api/backup/mail', settings(o));
+  const auto = (frequencyDays, autoTime = '18:00', who) => app.call('PUT', '/api/backup/mail/auto', { frequencyDays, autoTime }, who);
+  /** Sıradaki otomatik gönderimin zamanı bir dakika önce gelmiş gibi yapar */
+  const makeDue = (ago = 60000) => app.sql((db) => db.prepare('UPDATE "MailSettings" SET "nextAutoAt" = ?').run(Date.now() - ago), false);
+  const mailStatus = async () => (await app.call('GET', '/api/backup/mail')).data;
   const send = (o = {}, who) => app.call('POST', '/api/backup/mail/send', { fromAddress: 'kutuphane@okul.test', toAddress: 'mudur@okul.test', adminPassword: 'Gizli12345', ...o }, who);
   const zips = () => fs.readdirSync(app.backups).filter((f) => f.endsWith('.zip'));
   try {
@@ -471,17 +474,19 @@ async function mailTests() {
       const r = [
         await app.call('GET', '/api/backup/mail', undefined, 'hepsi'),
         await app.call('PUT', '/api/backup/mail', settings({ password: 'x' }), 'hepsi'),
+        await auto(1, '18:00', 'hepsi'),
         await send({}, 'hepsi'),
         await send({}, 'kimse'),
       ].map((x) => x.status);
-      assert(r.join() === '403,403,403,401', r.join());
+      assert(r.join() === '403,403,403,403,401', r.join());
     });
 
     await test('Adres veya yönetici şifresi eksikken gönderim başlamaz; geçersiz adres ve başlık ekleme denemesi reddedilir', async () => {
       for (const o of [{ fromAddress: '' }, { toAddress: 'yanlis' }, { fromAddress: 'a@b.test\r\nBcc: x@y.test' }, { adminPassword: '' }]) assert((await send(o)).status === 400, 'eksik bilgiyle gönderim');
       assert(zips().length === 0, 'yedek alındı');
       const r = [];
-      for (const o of [{ toAddress: 'yanlis' }, { toAddress: 'a@b.test\r\nBcc: x@y.test' }, { host: 'smtp test' }, { port: 0 }, { security: 'none' }, { frequencyDays: 3 }, { frequencyDays: 1 }]) r.push((await save(o)).status);
+      for (const o of [{ toAddress: 'yanlis' }, { toAddress: 'a@b.test\r\nBcc: x@y.test' }, { host: 'smtp test' }, { port: 0 }, { security: 'none' }]) r.push((await save(o)).status);
+      for (const a of [auto(3), auto(1, '25:00'), auto(1)]) r.push((await a).status);
       assert(r.every((s) => s === 400), r.join());
     });
 
@@ -502,8 +507,8 @@ async function mailTests() {
       assert(m.from === 'kutuphane@okul.test' && m.to === 'mudur@okul.test', 'adresler');
       assert(starttls.auth.join('|') === `kutuphane@okul.test|${SMTP_PASSWORD}`, 'oturum açma');
       const today = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      for (const t of [mail.subject, mail.text]) assert(t.includes(today) && /\d{2}[:.]\d{2}/.test(t), 'tarih/saat yok: ' + t);
-      assert(/3 kitap, 1 üye, 2 aktif ödünç/.test(mail.subject), mail.subject);
+      assert(mail.subject === `[Manuel Yedek] Kütüphane Veritabanı - ${today}`, mail.subject);
+      assert(mail.text.includes(today) && /\d{2}[:.]\d{2}/.test(mail.text), 'tarih/saat yok: ' + mail.text);
       assert(/Toplam kitap\s+: 3/.test(mail.text) && /Toplam üye \(öğrenci\)\s+: 1/.test(mail.text) && /Aktif ödünç\s+: 2/.test(mail.text), mail.text);
       assert(mail.text.includes('Çağdaş İlkokulu'), 'Türkçe karakter');
       assert(mail.attachment.name === r.data.name && zips().includes(r.data.name), 'yedek adı');
@@ -567,38 +572,98 @@ async function mailTests() {
       assert((await save({ host: 'baska.test' })).status === 400, 'şifresiz kabul edildi');
     });
 
-    await test('Otomatik günlük gönderim: günü gelince bir kez gider, klasörde dosya biriktirmez', async () => {
-      assert((await save({ frequencyDays: 1 })).status === 200, 'ayar');
-      const fast = { AUTO_BACKUP_DELAY_MS: '300', AUTO_BACKUP_INTERVAL_MS: '1000' };
+    await test('Otomatik gönderim zamanı gelince bir kez gider: şifre istenmez, konu [Otomatik Yedek], klasörde dosya birikmez', async () => {
+      const on = await auto(1);
+      assert(on.status === 200 && on.data.status.frequencyDays === 1 && on.data.status.lastAutoSentAt === null, JSON.stringify(on.data));
+      const next = new Date(on.data.status.nextAutoAt);
+      assert(next > new Date() && next.getHours() === 18 && next - Date.now() <= 86400000, 'sıradaki: ' + next);
+      const fast = { AUTO_BACKUP_DELAY_MS: '300', AUTO_BACKUP_INTERVAL_MS: '1000', MAIL_RETRY_MS: '500' };
       app.sql((db) => db.exec(`UPDATE "Settings" SET "backupFrequencyDays" = 0`), false);
       await app.stop();
       const mails = starttls.mails.length;
       const files = fs.readdirSync(app.backups).sort().join();
       await app.start(fast);
       await sleep(2500);
-      assert(starttls.mails.length === mails, 'bugün gönderilmişken yeniden gönderildi');
-      app.sql((db) => db.prepare('UPDATE "MailSettings" SET "lastSentAt" = ?').run(Date.now() - 86400000), false);
+      assert(starttls.mails.length === mails, 'zamanı gelmeden gönderildi');
+      makeDue();
       await until(() => starttls.mails.length > mails, 'otomatik gönderim');
       await sleep(2000);
       assert(starttls.mails.length === mails + 1, 'birden fazla gönderildi');
+      const today = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const mail = parseMail(starttls.mails.at(-1).raw);
+      assert(mail.subject === `[Otomatik Yedek] Kütüphane Veritabanı - ${today}`, mail.subject);
       assert(fs.readdirSync(app.backups).sort().join() === files, 'yedek klasöründe dosya kaldı');
+      const s = await mailStatus();
+      assert(s.lastAutoSentAt && new Date(s.nextAutoAt) > new Date() && s.autoError === null, JSON.stringify(s));
       const log = (await app.call('GET', '/api/activity?action=MAIL_BACKUP&pageSize=1')).data.items[0];
       assert(log.username === 'Sistem', JSON.stringify(log));
+      return mail.subject;
     });
 
-    await test('Otomatik gönderim hatası uygulamayı durdurmaz ve geçmişe bir kez yazılır', async () => {
+    await test('Bilgisayar kapalıyken kaçan yedek açılışta bir kez gönderilir (kaç gün geçtiği fark etmez)', async () => {
+      await auto(7);
+      await app.stop();
+      const mails = starttls.mails.length;
+      makeDue(20 * 86400000);
+      await app.start({ AUTO_BACKUP_DELAY_MS: '300', AUTO_BACKUP_INTERVAL_MS: '1000', MAIL_RETRY_MS: '500' });
+      await until(() => starttls.mails.length > mails, 'açılışta gönderim');
+      await sleep(2000);
+      const s = await mailStatus();
+      const left = (new Date(s.nextAutoAt) - Date.now()) / 86400000;
+      assert(starttls.mails.length === mails + 1 && left > 0 && left <= 7, JSON.stringify([starttls.mails.length - mails, s]));
+    });
+
+    await test('Önceki sürümde açılmış otomatik gönderim yükseltmeden sonra sürer', async () => {
+      app.sql((db) => db.prepare('UPDATE "MailSettings" SET "nextAutoAt" = NULL, "lastAutoSentAt" = NULL, "frequencyDays" = 7, "lastSentAt" = ?').run(Date.now() - 2 * 86400000), false);
+      const s = await until(async () => { const x = await mailStatus(); return x.nextAutoAt && x; }, 'zaman hesaplanmadı');
+      const left = (new Date(s.nextAutoAt) - Date.now()) / 86400000;
+      assert(left > 3.9 && left < 6.1, 'kalan gün: ' + left);
+    });
+
+    await test('Otomatik gönderim hatası uygulamayı durdurmaz; durum satırına kısa neden yazılır, geçmişe bir kez düşer', async () => {
       starttls.behaviour = { rejectAuth: true };
       const count = async () => (await app.call('GET', '/api/activity?action=MAIL_BACKUP_FAILED&pageSize=1')).data.total;
       const before = await count();
       const connections = starttls.connections;
-      app.sql((db) => db.prepare('UPDATE "MailSettings" SET "lastSentAt" = ?').run(Date.now() - 86400000), false);
+      makeDue();
       try {
-        await until(() => starttls.connections >= connections + 3, 'yeniden deneme');
+        await until(() => starttls.connections >= connections + 3, 'yeniden deneme', 25000);
         assert((await count()) === before + 1, 'aynı hata yinelendi');
         assert((await app.call('GET', '/api/books')).status === 200, 'uygulama yanıt vermiyor');
+        assert((await mailStatus()).autoError === 'uygulama şifresi geçersiz', 'kısa neden');
       } finally {
         starttls.behaviour = {};
       }
+      const mails = starttls.mails.length;
+      await until(() => starttls.mails.length > mails, 'düzelince gönderim');
+      await until(async () => (await mailStatus()).autoError === null, 'hata silinmedi');
+    });
+
+    await test('İnternet yoksa "internet bağlantısı yok" yazar; bağlantı gelince yedek kendiliğinden gider', async () => {
+      await save({ host: 'sunucu.invalid', password: SMTP_PASSWORD });
+      makeDue();
+      await until(async () => (await mailStatus()).autoError === 'internet bağlantısı yok', 'kısa neden');
+      const mails = starttls.mails.length;
+      await save({ password: SMTP_PASSWORD });
+      await until(() => starttls.mails.length > mails, 'bağlantı gelince gönderim');
+      assert((await auto(0)).data.status.nextAutoAt === null, 'kapatılmadı');
+      makeDue();
+      await sleep(2000);
+      assert(starttls.mails.length === mails + 1, 'kapalıyken gönderildi');
+    });
+
+    await test('Sıradaki zaman: her gün / haftada bir / ayda bir, geç gönderim sırayı kaydırmaz', async () => {
+      const m = (await import(pathToFileURL(path.join(BACKEND, 'dist', 'utils', 'autoSchedule.js')).href)).default;
+      const d = (g, s) => new Date(`2026-${g}T${s}:00`);
+      const same = (x, y, what) => assert(+x === +y, `${what}: ${x}`);
+      same(m.firstAutoAt(null, 1, '18:00', d('12-29', '14:00')), d('12-29', '18:00'), 'bugün');
+      same(m.firstAutoAt(null, 7, '18:00', d('12-29', '18:00')), d('12-30', '18:00'), 'saati geçmişse yarın');
+      same(m.firstAutoAt(d('12-27', '18:01'), 7, '17:00', d('12-29', '14:00')), new Date('2027-01-03T17:00:00'), 'son yedekten 7 gün sonra');
+      same(m.firstAutoAt(d('10-01', '18:01'), 30, '18:00', d('12-29', '14:00')), d('12-29', '18:00'), 'süre çoktan geçmiş');
+      // 18.00'de kapalı olan bilgisayar ertesi sabah açılınca gönderir; o günün 18.00 yedeği de sırada kalır
+      same(m.followingAutoAt(d('12-28', '18:00'), 1, '18:00', d('12-29', '08:05')), d('12-29', '18:00'), 'her gün');
+      same(m.followingAutoAt(d('12-01', '18:00'), 7, '18:00', d('12-18', '08:00')), d('12-22', '18:00'), 'haftada bir');
+      same(m.followingAutoAt(d('11-01', '18:00'), 30, '18:00', d('11-01', '18:01')), d('12-01', '18:00'), 'ayda bir');
     });
 
     await test('Şifreleme anahtarı yoksa (yedek başka bilgisayarda) şifre yeniden istenir, uygulama çalışır', async () => {

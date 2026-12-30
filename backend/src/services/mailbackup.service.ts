@@ -1,12 +1,13 @@
 import fs from 'fs';
 import { prisma } from '../db';
 import { AppError, badRequest, conflict } from '../utils/errors';
-import { formatDateTime, startOfDay } from '../utils/dates';
+import { firstAutoAt, followingAutoAt } from '../utils/autoSchedule';
+import { formatDate, formatDateTime, startOfDay } from '../utils/dates';
 import { decryptSecret, encryptSecret } from '../utils/secret';
 import { cleanAppPassword, findMailHost, isPersonalMicrosoft, knownMailHost, providerOf } from '../utils/mailServer';
 import { checkLogin, MailError, sendMail } from '../utils/smtp';
 import { trustSystemCertificates } from '../utils/systemCa';
-import type { MailSendInput, MailSettingsInput } from '../validators/settings.validator';
+import type { MailAutoInput, MailSendInput, MailSettingsInput } from '../validators/settings.validator';
 import { diff, logActivity } from './activity.service';
 import { createManualBackup, withTemporaryBackup } from './backup.service';
 import { getSettings } from './settings.service';
@@ -15,14 +16,18 @@ import { getSettings } from './settings.service';
  * E-POSTAYA YEDEKLEME (yalnızca yönetici)
  * - Elle gönderimde yöneticinin kendi şifresi doğrulanır; sunucu ayarları gönderen adresten bulunur.
  * - Yedek önce bilgisayardaki yedek klasörüne de kaydedilir: e-posta gitmese bile yedek elde kalır.
- * - Otomatik gönderimde (günlük/haftalık) geçici yedek kullanılır; klasörde dosya birikmez.
+ * - Otomatik gönderimde (her gün/haftada bir/ayda bir) şifre onayı istenmez, kayıtlı bilgiler kullanılır.
+ *   Geçici yedek alınır; klasörde dosya birikmez. Bilgisayar kapalıyken kaçan gönderim açılışta yapılır.
  * - SMTP şifresi şifreli saklanır ve hiçbir yanıtta, işlem kaydında veya hata metninde yer almaz.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FREQUENCY_LABEL: Record<number, string> = { 0: 'Kapalı', 1: 'Günlük', 7: 'Haftalık' };
+const FREQUENCY_LABEL: Record<number, string> = { 0: 'Kapalı', 1: 'Her gün', 7: 'Haftada bir', 30: 'Ayda bir' };
 
 let sending = false;
+/** Başarısız otomatik gönderim bu andan önce yeniden denenmez */
+let retryAt = 0;
+const RETRY_MS = Number(process.env.MAIL_RETRY_MS) || 10 * 60 * 1000;
 
 async function getMailSettings() {
   return (await prisma.mailSetting.findUnique({ where: { id: 1 } })) ?? prisma.mailSetting.create({ data: { id: 1 } });
@@ -45,9 +50,6 @@ export async function updateMailSettings({ password, ...input }: MailSettingsInp
   const serverChanged = !!before.passwordEnc && (before.host !== input.host || before.username !== input.username);
   if (serverChanged && !password) throw badRequest('Sağlayıcı veya gönderen adresi değişti. Uygulama şifresini yeniden girin.');
   const passwordEnc = password ? encryptSecret(password) : before.passwordEnc;
-  if (input.frequencyDays && !isConfigured({ ...input, hasPassword: decryptSecret(passwordEnc) !== null })) {
-    throw badRequest('Otomatik yedeği açmak için uygulama şifresi dahil bütün alanları doldurun.');
-  }
   await prisma.mailSetting.update({ where: { id: 1 }, data: { ...input, passwordEnc, lastError: null, lastErrorAt: null } });
   const details = diff([
     ['E-Posta Sunucusu', `${before.host}:${before.port}`, `${input.host}:${input.port}`],
@@ -55,10 +57,23 @@ export async function updateMailSettings({ password, ...input }: MailSettingsInp
     ['E-Posta Kullanıcı Adı', before.username, input.username],
     ['Gönderen Adresi', before.fromAddress, input.fromAddress],
     ['Hedef Adres', before.toAddress, input.toAddress],
-    ['Otomatik E-Posta Yedeği', FREQUENCY_LABEL[before.frequencyDays], FREQUENCY_LABEL[input.frequencyDays]],
     ['E-Posta Şifresi', '••••', password ? 'Değiştirildi' : '••••'],
   ]);
   if (details.length) await logActivity(userId, 'SETTINGS', 'E-posta yedekleme ayarları değiştirildi.', prisma, { details });
+  return mailBackupStatus();
+}
+
+export async function updateMailAuto({ frequencyDays, autoTime }: MailAutoInput, userId: number) {
+  const s = await getMailSettings();
+  if (frequencyDays && !isConfigured({ ...s, hasPassword: decryptSecret(s.passwordEnc) !== null })) {
+    throw badRequest('Önce "Yedek Al ve Gönder" ile bir kez yedek gönderin; otomatik yedek aynı bilgileri kullanır.');
+  }
+  const nextAutoAt = frequencyDays ? firstAutoAt(s.lastAutoSentAt, frequencyDays, autoTime, new Date()) : null;
+  await prisma.mailSetting.update({ where: { id: 1 }, data: { frequencyDays, autoTime, nextAutoAt, autoError: null } });
+  retryAt = 0;
+  const label = (days: number, time: string) => (days ? `${FREQUENCY_LABEL[days]}, ${time}` : FREQUENCY_LABEL[0]);
+  const details = diff([['Otomatik E-Posta Yedeği', label(s.frequencyDays, s.autoTime), label(frequencyDays, autoTime)]]);
+  if (details.length) await logActivity(userId, 'SETTINGS', 'Otomatik e-posta yedeği değiştirildi.', prisma, { details });
   return mailBackupStatus();
 }
 
@@ -72,7 +87,7 @@ async function summary() {
   return { books, members: students.length, activeLoans };
 }
 
-async function deliver(s: MailSettings, backup: { name: string; file: string }) {
+async function deliver(s: MailSettings, backup: { name: string; file: string }, kind: 'Otomatik' | 'Manuel') {
   const password = decryptSecret(s.passwordEnc);
   if (password === null) throw new MailError('Kayıtlı e-posta şifresi okunamadı, yeniden girilmesi gerekiyor.', true);
   trustSystemCertificates();
@@ -83,10 +98,11 @@ async function deliver(s: MailSettings, backup: { name: string; file: string }) 
     {
       from: s.fromAddress,
       to: s.toAddress,
-      subject: `Kütüphane Yedeği – ${now} – ${n.books} kitap, ${n.members} üye, ${n.activeLoans} aktif ödünç`,
+      subject: `[${kind} Yedek] Kütüphane Veritabanı - ${formatDate(new Date())}`,
       text: [
         `${general.schoolName || 'Okul'} – ${general.libraryName}`,
         '',
+        `Yedek türü             : ${kind}`,
         `Yedekleme tarihi/saati : ${now}`,
         `Toplam kitap           : ${n.books}`,
         `Toplam üye (öğrenci)   : ${n.members}`,
@@ -115,7 +131,7 @@ async function recordSuccess(userId: number | null, s: MailSettings, name: strin
 }
 
 async function recordFailure(userId: number | null, s: MailSettings, message: string) {
-  // Otomatik gönderim saat başı yeniden denenir: aynı hata aynı gün içinde işlem geçmişine bir kez yazılır
+  // Otomatik gönderim 10 dakikada bir yeniden denenir: aynı hata aynı gün içinde işlem geçmişine bir kez yazılır
   const repeated = !userId && s.lastError === message && !!s.lastErrorAt && s.lastErrorAt >= startOfDay(new Date());
   if (repeated) return;
   await prisma.mailSetting.update({ where: { id: 1 }, data: { lastError: message, lastErrorAt: new Date() } });
@@ -159,7 +175,7 @@ async function prepareSettings(input: MailSendInput, userId: number): Promise<Ma
   }
   const next = { ...server, username, fromAddress, toAddress };
   const changed = password || Object.entries(next).some(([k, v]) => s[k as keyof typeof next] !== v);
-  if (changed) await updateMailSettings({ ...next, password, frequencyDays: s.frequencyDays as MailSettingsInput['frequencyDays'] }, userId);
+  if (changed) await updateMailSettings({ ...next, password }, userId);
   return getMailSettings();
 }
 
@@ -171,7 +187,7 @@ export async function sendBackupNow(userId: number, input: MailSendInput) {
     const s = await prepareSettings(input, userId);
     const backup = await createManualBackup(userId);
     try {
-      await deliver(s, backup);
+      await deliver(s, backup, 'Manuel');
     } catch (e) {
       const message = messageOf(e);
       await recordFailure(userId, s, message);
@@ -179,6 +195,9 @@ export async function sendBackupNow(userId: number, input: MailSendInput) {
       throw new AppError(502, message);
     }
     await recordSuccess(userId, s, backup.name);
+    // Bilgiler çalışıyor: önceki otomatik hata geçersiz, bekleyen otomatik yedek hemen denenebilir
+    await prisma.mailSetting.update({ where: { id: 1 }, data: { autoError: null } });
+    retryAt = 0;
     return { name: backup.name, to: s.toAddress };
   } catch (e) {
     throw e instanceof MailError ? new AppError(502, e.message) : e;
@@ -187,30 +206,45 @@ export async function sendBackupNow(userId: number, input: MailSendInput) {
   }
 }
 
-/** Takvim gününe göre: dün 15.00'te gönderildiyse bugün sabah da zamanı gelmiştir */
-export function isMailDue(s: { frequencyDays: number; lastSentAt: Date | null }, now = new Date()) {
-  if (!s.frequencyDays) return false;
-  if (!s.lastSentAt) return true;
-  const days = Math.round((startOfDay(now).getTime() - startOfDay(s.lastSentAt).getTime()) / DAY_MS);
-  // Bilgisayarın saati geri alınmışsa gönderim süresiz durmasın
-  return days >= s.frequencyDays || days < -1;
-}
-
-/** Zamanlayıcı çağırır; hata uygulamayı etkilemez, bir sonraki denetimde yeniden denenir */
-export async function runMailBackupIfDue() {
+/** Zamanlayıcı çağırır; hata uygulamayı etkilemez, durum satırına yazılır ve bir süre sonra yeniden denenir */
+export async function runMailBackupIfDue(now = new Date()) {
   if (sending) return;
   const s = await getMailSettings();
-  if (!isMailDue(s)) return;
+  if (!s.frequencyDays) return;
+  let planned = s.nextAutoAt;
+  // Zamanı hiç hesaplanmamış (önceki sürümden gelen ayar) veya bilgisayarın saati geri alınmış
+  if (!planned || planned.getTime() - now.getTime() > (s.frequencyDays + 1) * DAY_MS) {
+    planned = firstAutoAt(planned ? null : s.lastSentAt, s.frequencyDays, s.autoTime, now);
+    await prisma.mailSetting.update({ where: { id: 1 }, data: { nextAutoAt: planned } });
+  }
+  if (planned > now || Date.now() < retryAt) return;
   sending = true;
   try {
     const name = await withTemporaryBackup(async (backup) => {
-      await deliver(s, backup);
+      await deliver(s, backup, 'Otomatik');
       return backup.name;
     });
-    if (name) await recordSuccess(null, s, name);
+    if (!name) return;
+    const sentAt = new Date();
+    await prisma.mailSetting.update({
+      where: { id: 1 },
+      data: { lastAutoSentAt: sentAt, nextAutoAt: followingAutoAt(planned, s.frequencyDays, s.autoTime, sentAt), autoError: null },
+    });
+    await recordSuccess(null, s, name);
   } catch (e) {
+    // Reddedilen şifre sık denenirse sağlayıcı hesabı kilitleyebilir
+    retryAt = Date.now() + RETRY_MS * (e instanceof MailError && e.passwordRejected ? 6 : 1);
+    await prisma.mailSetting.update({ where: { id: 1 }, data: { autoError: e instanceof MailError ? e.reason : 'yedek gönderilemedi' } });
     await recordFailure(null, s, messageOf(e));
   } finally {
     sending = false;
   }
+}
+
+/** Açılıştan kısa süre sonra ve ardından dakikada bir otomatik gönderim zamanını denetler */
+export function startMailScheduler() {
+  const ms = (value: string | undefined, fallback: number) => (Number(value) >= 100 ? Number(value) : fallback);
+  const tick = () => void runMailBackupIfDue().catch(() => undefined);
+  setTimeout(tick, ms(process.env.AUTO_BACKUP_DELAY_MS, 20_000)).unref();
+  setInterval(tick, ms(process.env.AUTO_BACKUP_INTERVAL_MS, 60_000)).unref();
 }
