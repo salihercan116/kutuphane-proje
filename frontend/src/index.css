@@ -217,11 +217,12 @@
   .table tbody tr:hover {
     @apply bg-rowhover;
   }
-  /* Sol menü satırı: ekran yüksekliği azaldıkça kısalır, böylece alt menü açıkken de 14 satırın hepsi görünür.
+  /* Sol menü satırı: ekran yüksekliği azaldıkça kısalır, böylece alt menü açıkken de satırların hepsi görünür.
+     Satır sayısını MainLayout verir.
      178px = menüde satırlar dışında kalan yükseklik (logo, sürüm satırı, boşluklar) */
   .menu-satir,
   .menu-satir-alt {
-    --satir: calc((100vh - 178px * var(--bosluk)) / 14);
+    --satir: calc((100vh - 178px * var(--bosluk)) / var(--satir-sayisi, 14));
     min-height: clamp(22px * var(--yazi), var(--satir), 40px * var(--bosluk));
   }
   .menu-satir-alt {

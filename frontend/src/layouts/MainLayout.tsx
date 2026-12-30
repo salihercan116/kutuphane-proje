@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BookOpen,
@@ -33,11 +33,14 @@ import { configureSound, preloadSounds } from '../services/sound';
 import { fmtDateTime } from '../services/format';
 import type { BackupStatus, Settings as SettingsData } from '../types';
 import { canOpen, isAdmin } from '../utils/permissions';
+import { SETTINGS_PATH, activeSettingsKey, settingsSections } from '../utils/settingsSections';
 
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Aynı sayfanın bölümleri (Ayarlar) adresten ayırt edilemediği için seçili olan burada belirtilir */
+  active?: boolean;
 }
 /** Altında açılır menü bulunan başlık */
 interface NavGroup {
@@ -64,46 +67,40 @@ const NAV: (NavItem | NavGroup)[] = [
   { to: '/raporlar', label: 'Raporlar', icon: FileSpreadsheet },
   { to: '/islem-gecmisi', label: 'İşlem Geçmişi', icon: History },
   { to: '/personel', label: 'Personel Yönetimi', icon: Users },
-  { to: '/ayarlar', label: 'Ayarlar', icon: Settings },
 ];
 
+/** /kitap-sayimi/5 gibi alt sayfalar da menüdeki sayfaya aittir */
+const isCurrent = (to: string, pathname: string) => pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
+
 /** Menü bağlantısı; alt menüdekiler girintili gösterilir */
-function NavEntry({ item: { to, label, icon: Icon }, nested = false }: { item: NavItem; nested?: boolean }) {
+function NavEntry({ item: { to, label, icon: Icon, active }, nested = false }: { item: NavItem; nested?: boolean }) {
+  const { pathname } = useLocation();
+  const current = active ?? isCurrent(to, pathname);
   return (
-    <NavLink
+    <Link
       to={to}
-      end={to === '/'}
-      className={({ isActive }) =>
-        `flex items-center gap-3 px-3 rounded leading-tight py-0.5 ${nested ? 'menu-satir-alt text-13' : 'menu-satir text-13.5'} ${
-          isActive ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
-        }`
-      }
+      aria-current={current ? 'page' : undefined}
+      className={`flex items-center gap-3 px-3 rounded leading-tight py-0.5 ${nested ? 'menu-satir-alt text-13' : 'menu-satir text-13.5'} ${
+        current ? 'bg-primary text-on-primary font-medium' : 'text-ink hover:bg-card'
+      }`}
     >
       <Icon size={nested ? 16 : 18} strokeWidth={1.9} className="shrink-0" />
       <span className="min-w-0 break-words">{label}</span>
-    </NavLink>
+    </Link>
   );
 }
 
-/** Tıklanınca aşağı doğru açılan menü başlığı. İçindeki sayfalardan biri açılınca kendiliğinden açılır. */
-function NavSection({ group: { label, icon: Icon, children } }: { group: NavGroup }) {
-  const { pathname } = useLocation();
-  const hasActive = children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
-  const [expanded, setExpanded] = useState(hasActive);
+/** Tıklanınca aşağı doğru açılan menü başlığı */
+function NavSection({ group: { label, icon: Icon, children }, expanded, current, onToggle }: { group: NavGroup; expanded: boolean; current: boolean; onToggle: () => void }) {
   const listId = useId();
-
-  useEffect(() => {
-    if (hasActive) setExpanded(true);
-  }, [hasActive, pathname]);
-
   return (
     <>
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
+        onClick={onToggle}
         aria-expanded={expanded}
         aria-controls={listId}
-        className={`w-full flex items-center gap-3 menu-satir px-3 rounded text-13.5 text-ink hover:bg-card ${hasActive ? 'font-semibold' : ''}`}
+        className={`w-full flex items-center gap-3 menu-satir px-3 rounded text-13.5 text-ink hover:bg-card ${current ? 'font-semibold' : ''}`}
       >
         <Icon size={18} strokeWidth={1.9} className="shrink-0" />
         <span className="flex-1 truncate text-left">{label}</span>
@@ -157,9 +154,26 @@ export function MainLayout() {
   }, []);
 
   // Kullanıcının açamadığı sayfalar menüde yer almaz; içi boş kalan başlık gösterilmez
-  const nav = NAV.map((n) => ('children' in n ? { ...n, children: n.children.filter((c) => canOpen(user, c.to)) } : n)).filter((n) =>
+  const settings: NavGroup = {
+    label: 'Ayarlar',
+    icon: Settings,
+    children: settingsSections(user).map((s) => ({
+      ...s,
+      active: location.pathname === SETTINGS_PATH && s.key === activeSettingsKey(user, location),
+    })),
+  };
+  const nav = [...NAV, settings].map((n) => ('children' in n ? { ...n, children: n.children.filter((c) => canOpen(user, c.to)) } : n)).filter((n) =>
     'children' in n ? n.children.length > 0 : canOpen(user, n.to),
   );
+
+  // Aynı anda tek alt menü açıktır; açılan sayfanın bulunduğu alt menü kendiliğinden açılır
+  const currentGroup = nav.find((n) => 'children' in n && n.children.some((c) => c.active ?? isCurrent(c.to, location.pathname)))?.label ?? null;
+  const [openGroup, setOpenGroup] = useState(currentGroup);
+  useEffect(() => {
+    if (currentGroup) setOpenGroup(currentGroup);
+  }, [currentGroup, location.key]);
+  /** Görünen satır sayısı (son satır: Çıkış Yap); satır yüksekliği buna göre ayarlanır */
+  const rows = nav.reduce((sum, n) => sum + 1 + ('children' in n && n.label === openGroup ? n.children.length : 0), 1);
 
   const sidebar = (
     <nav className="flex flex-col h-full">
@@ -170,9 +184,20 @@ export function MainLayout() {
           <div className="text-12 text-muted truncate">Yönetim Sistemi</div>
         </div>
       </div>
-      <ul className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <ul className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5" style={{ '--satir-sayisi': Math.max(rows, 14) } as CSSProperties}>
         {nav.map((n) => (
-          <li key={n.label}>{'children' in n ? <NavSection group={n} /> : <NavEntry item={n} />}</li>
+          <li key={n.label}>
+            {'children' in n ? (
+              <NavSection
+                group={n}
+                expanded={n.label === openGroup}
+                current={n.label === currentGroup}
+                onToggle={() => setOpenGroup((g) => (g === n.label ? null : n.label))}
+              />
+            ) : (
+              <NavEntry item={n} />
+            )}
+          </li>
         ))}
         <li className="pt-2 mt-2 border-t border-line">
           <button
@@ -184,7 +209,7 @@ export function MainLayout() {
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.9</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.10</div>
     </nav>
   );
 

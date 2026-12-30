@@ -1,22 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import {
-  Archive,
-  CalendarRange,
   DatabaseBackup,
   Download,
   ImageUp,
   KeyRound,
   Loader2,
-  Mail,
   RefreshCw,
   RotateCcw,
   Save,
-  School,
-  ShieldCheck,
   Volume2,
   VolumeX,
-  type LucideIcon,
 } from 'lucide-react';
 import { AppLogo } from '../components/AppLogo';
 import { api, download, qs } from '../services/api';
@@ -31,48 +25,21 @@ import { SchoolYearSettings } from '../components/SchoolYearSettings';
 import { SystemHealth } from '../components/SystemHealth';
 import { MailBackupSettings } from '../components/MailBackupSettings';
 import { UpdateSettings } from '../components/UpdateSettings';
-import { PageTabs } from '../components/PageTabs';
 import { PasswordInput } from '../components/PasswordInput';
 import { Switch } from '../components/Switch';
 import { isAdmin } from '../utils/permissions';
+import { activeSettingsKey } from '../utils/settingsSections';
 import { TableWrap } from '../components/TableWrap';
 
-/** Ayar bölümü: başlık ve açıklama üstte, alanlar altında tam genişlikte. Seçili olmayan bölüm gizlenir, yazılanlar kaybolmaz. */
+/** Ayar bölümü: sayfa başlığı seçili bölümün adıdır. Seçili olmayan bölüm gizlenir, yazılanlar kaybolmaz. */
 function Section({ active, title, description, children }: { active: boolean; title: string; description: string; children: ReactNode }) {
   return (
     <section hidden={!active}>
-      <h2 className="section-title">{title}</h2>
-      <p className="text-13 text-muted mt-1 mb-5">{description}</p>
+      <PageHeader title={title} description={description} />
       {children}
     </section>
   );
 }
-
-type TabKey =
-  | 'okul'
-  | 'egitim-ogretim-yili'
-  | 'hesap'
-  | 'sesler'
-  | 'guncelleme'
-  | 'yedekleme'
-  | 'yedek-dosyalari'
-  | 'eposta-yedekleme'
-  | 'geri-yukleme'
-  | 'sistem-sagligi';
-
-/** Sekmeler (sırasıyla). Personel yalnızca "all" işaretli olanları görür. */
-const TABS: { key: TabKey; label: string; icon: LucideIcon; all?: boolean }[] = [
-  { key: 'okul', label: 'Okul Bilgileri', icon: School },
-  { key: 'egitim-ogretim-yili', label: 'Eğitim Yılı', icon: CalendarRange },
-  { key: 'hesap', label: 'Yönetici Hesabı', icon: KeyRound, all: true },
-  { key: 'sesler', label: 'Bildirim Sesleri', icon: Volume2, all: true },
-  { key: 'guncelleme', label: 'Güncelleme', icon: RefreshCw },
-  { key: 'yedekleme', label: 'Otomatik Yedek', icon: DatabaseBackup },
-  { key: 'yedek-dosyalari', label: 'Yedek Dosyaları', icon: Archive },
-  { key: 'eposta-yedekleme', label: 'E-Posta Yedeği', icon: Mail },
-  { key: 'geri-yukleme', label: 'Geri Yükleme', icon: RotateCcw },
-  { key: 'sistem-sagligi', label: 'Sistem Sağlığı', icon: ShieldCheck },
-];
 
 const FREQ_LABEL: Record<number, string> = { 0: 'Kapalı', 15: '15 Günde Bir', 30: '30 Günde Bir' };
 
@@ -169,12 +136,8 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Seçili bölüm adrestedir (?sekme=...). Eski bağlantılar (ör. /ayarlar#yedekleme) da aynı bölümü açar.
-  const { hash } = useLocation();
-  const [searchParams] = useSearchParams();
-  const tabs = TABS.filter((t) => admin || t.all);
-  const wanted = searchParams.get('sekme') || hash.slice(1);
-  const active = (tabs.find((t) => t.key === wanted) ?? tabs[0]).key;
+  // Bölümler sol menüdeki "Ayarlar" altında seçilir; seçili bölüm adrestedir (?sekme=...)
+  const active = activeSettingsKey(user, useLocation());
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [active]);
@@ -340,25 +303,6 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Ayarlar"
-        description={
-          admin
-            ? 'Düzenlemek istediğiniz bölümü seçin.'
-            : 'Hesap bilgileriniz ve bildirim sesleri.'
-        }
-      />
-
-      <PageTabs
-        label="Ayar bölümü seçimi"
-        tabs={tabs.map(({ key, label, icon }, i) => ({
-          to: i === 0 ? '/ayarlar' : `/ayarlar?sekme=${key}`,
-          label: key === 'hesap' && !admin ? 'Hesabım' : label,
-          icon,
-          active: key === active,
-        }))}
-      />
-
       {admin && (
         <>
           <Section active={active === 'okul'} title="Okul ve Kütüphane Bilgileri" description="Bu bilgiler giriş ekranında, üst bölümde ve Excel raporlarında kullanılır.">
