@@ -9,7 +9,7 @@ import { SchoolYearBody } from '../components/SchoolYearView';
 
 /**
  * KÜTÜPHANE FAALİYET RAPORU – YAZDIRMA ÖNİZLEMESİ (yeni sekmede açılır)
- * A4 dikey; koyu temada da beyaz zemin üzerine siyah yazı. Öğrenci kişisel bilgisi içermez.
+ * A4 dikey; koyu temada da beyaz zemin üzerine siyah yazı. Yıl raporunda en aktif okuyucular yer alır.
  */
 export default function SchoolYearPrintPage() {
   const [params] = useSearchParams();

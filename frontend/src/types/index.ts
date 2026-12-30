@@ -305,7 +305,18 @@ export interface SchoolYearOptions {
   start: string;
   end: string;
   current: number;
-  years: { startYear: number; label: string; from: string; to: string }[];
+  years: {
+    startYear: number;
+    label: string;
+    from: string;
+    to: string;
+    /** Yıl sürüyor mu */
+    ongoing: boolean;
+    /** Yıl bitti ve raporu arşivde kesinleşti; değiştirilemez */
+    locked: boolean;
+    savedAt: string | null;
+    mailedAt: string | null;
+  }[];
   firstDataAt: string | null;
 }
 
@@ -329,6 +340,8 @@ export interface SchoolYearReport {
   unavailableReason: string | null;
   notes: string[];
   summary: {
+    totalBooks: number;
+    totalMembers: number;
     addedBooks: number;
     loans: number;
     returns: number;
@@ -343,6 +356,9 @@ export interface SchoolYearReport {
   monthly: { key: string; label: string; loans: number; returns: number; added: number }[];
   busiestMonths: { label: string; loans: number }[];
   topBooks: { rank: number; name: string; author: string; count: number }[];
+  types: { name: string; count: number }[];
+  /** Yalnızca yıl raporunda dolu; özel tarih aralığında boş */
+  topReaders: { rank: number; name: string; schoolNo: string; count: number }[];
   counts: { date: string; scope: string; status: string; expected: number; found: number | null; missing: number | null }[];
 }
 

@@ -35,6 +35,8 @@ export const ACTION_LABELS: Record<string, string> = {
   BACKUP_AUTO: 'Otomatik Yedekleme',
   BACKUP_FAILED: 'Başarısız Yedekleme',
   MAIL_BACKUP: 'E-Postaya Yedekleme',
+  MAIL_REPORT: 'Yıllık Rapor E-Postası',
+  MAIL_REPORT_FAILED: 'Başarısız Rapor E-Postası',
   MAIL_BACKUP_FAILED: 'Başarısız E-Posta Yedeği',
   RESTORE: 'Veritabanı Geri Yükleme',
   SETTINGS: 'Ayar Değiştirme',

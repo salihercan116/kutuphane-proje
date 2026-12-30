@@ -2159,12 +2159,17 @@ async function v13Tests(getServerLog) {
     return r.data.period.title;
   });
 
-  await test('Eğitim öğretim yılı: rapor öğrenci kişisel bilgisi içermez', async () => {
+  await test('Eğitim öğretim yılı: en aktif okuyucular yalnızca yıl raporunda; özel tarih aralığı öğrenci bilgisi içermez', async () => {
     const r = await call('GET', '/api/reports/school-year?year=2023');
-    assert(!/Kerem|Defne|Geçmiş|HS-100|hs-100|HS-200/.test(JSON.stringify(r.data)), 'raporda öğrenci bilgisi var');
+    assert(r.data.topReaders.map((x) => `${x.name}/${x.count}`).join() === 'Kerem Geçmiş/3,Defne Geçmiş/1', JSON.stringify(r.data.topReaders));
+    assert(r.data.summary.totalBooks === 3 && r.data.summary.totalMembers === 2, JSON.stringify(r.data.summary));
+    assert(JSON.stringify(r.data.types) === '[{"name":"Tür Belirtilmemiş","count":4}]', JSON.stringify(r.data.types));
+    assert(r.data.notes.some((n) => /yetkisiz kişilerle paylaşmayın/.test(n)), 'uyarı notu');
+    const c = await call('GET', '/api/reports/school-year?from=2023-09-01&to=2024-06-30');
+    assert(c.data.summary.loans === 4 && !/Kerem|Defne|Geçmiş|HS-100|hs-100|HS-200/.test(JSON.stringify(c.data)), 'özel aralıkta öğrenci bilgisi var');
   });
 
-  await test('Eğitim öğretim yılı: Excel çıktısı (başlık, yıl, özet, aylık tablo; öğrenci bilgisi yok)', async () => {
+  await test('Eğitim öğretim yılı: Excel çıktısı (başlık, yıl, özet, aylık tablo, tür ve okuyucular)', async () => {
     const schoolName = (await call('GET', '/api/settings')).data.schoolName;
     const r = await call('GET', '/api/reports/school-year.xlsx?year=2023');
     assert(r.status === 200 && /spreadsheetml/.test(r.headers.get('content-type')), 'status ' + r.status);
@@ -2177,7 +2182,7 @@ async function v13Tests(getServerLog) {
     const text = cells.join(' | ');
     assert(/Kütüphane Faaliyet Raporu/.test(text) && /2023-2024/.test(text) && text.includes(schoolName.toLocaleUpperCase('tr-TR')) && /Rapor Tarihi/.test(text), 'başlık');
     assert(/Kasım 2023/.test(text) && /Tarihçe Kitabı Bir/.test(text) && /Hesaplanamadı/.test(text), 'içerik');
-    assert(!/Kerem|Defne|HS-100|HS-200/.test(text), 'Excel içinde öğrenci bilgisi');
+    assert(/Türlere Göre Ödünç Dağılımı/.test(text) && /En Aktif 10 Okuyucu/.test(text) && /Kerem Geçmiş/.test(text), 'tür ve okuyucu tabloları');
     assert(ws.getImages().length >= 1, 'MEB logosu yok');
     return `${cells.length} hücre, logo var`;
   });
@@ -2189,7 +2194,6 @@ async function v13Tests(getServerLog) {
     assert(/\/MediaBox \[0 0 595\.2\d* 841\.8\d*\]/.test(s), 'A4 değil');
     assert(/\/Subtype \/Image/.test(s), 'logo yok');
     assert(/FontFile2/.test(s), 'gömülü yazı tipi yok');
-    assert(!/Kerem|Defne|HS-100/.test(s), 'PDF içinde öğrenci bilgisi');
     return `${Math.round(r.data.length / 1024)} KB`;
   });
 
@@ -2495,8 +2499,8 @@ async function v14Tests() {
 /** Kategori/tür ve e-posta yedekleme değişikliklerini geri alır (sürüm 1.6) */
 function dropV17(db) {
   db.exec('DROP INDEX "Books_categoryId_idx"; DROP INDEX "Books_typeId_idx"; ALTER TABLE "Books" DROP COLUMN "typeId"; ALTER TABLE "Books" DROP COLUMN "categoryId";');
-  db.exec('DROP TABLE "CategoryTypes"; DROP TABLE "Categories"; DROP TABLE "MailSettings";');
-  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name IN ('20261229000000_kategori_eposta', '20261230000000_otomatik_eposta')`);
+  db.exec('DROP TABLE "CategoryTypes"; DROP TABLE "Categories"; DROP TABLE "MailSettings"; DROP TABLE "yillik_raporlar";');
+  db.exec(`DELETE FROM "_prisma_migrations" WHERE migration_name IN ('20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar')`);
 }
 
 /** Ekleme/düzenleme ayrımını geri alır: tek "kitap_yonetimi" sütunu kalır (sürüm 1.4 ve 1.5) */

@@ -28,6 +28,7 @@ import {
   soundSettingsSchema,
 } from '../validators/settings.validator';
 import * as sy from '../services/schoolyear.service';
+import { getSchoolYearReport, saveCurrentYearReport, yearlyReportOptions } from '../services/yearlyreport.service';
 import { buildSchoolYearExcel, buildSchoolYearPdf } from '../services/schoolyear.export';
 import * as health from '../services/health.service';
 import { fileStamp } from '../utils/dates';
@@ -53,27 +54,32 @@ export async function reports(req: Request, res: Response) {
   sendExcel(res, r.filename, r.buffer);
 }
 
-// ---- Eğitim öğretim yılı raporları (öğrenci kişisel bilgisi içermez) ----
+// ---- Eğitim öğretim yılı raporları (yalnızca yönetici; en aktif okuyucuları içerir) ----
 export async function schoolYearOptions(_req: Request, res: Response) {
-  res.json(await sy.schoolYearOptions());
+  res.json(await yearlyReportOptions());
 }
 
 export async function schoolYearReport(req: Request, res: Response) {
-  res.json(await sy.buildSchoolYearReport(schoolYearQuerySchema.parse(req.query)));
+  res.json(await getSchoolYearReport(schoolYearQuerySchema.parse(req.query)));
 }
 
 export async function schoolYearExcel(req: Request, res: Response) {
-  const r = await sy.buildSchoolYearReport(schoolYearQuerySchema.parse(req.query));
+  const r = await getSchoolYearReport(schoolYearQuerySchema.parse(req.query));
   const buffer = await buildSchoolYearExcel(r);
   await logActivity(req.user!.id, 'REPORT', `Kütüphane faaliyet raporu indirildi (Excel): ${r.period.title}`);
   sendExcel(res, `${sy.reportFileStem(r)}.xlsx`, buffer);
 }
 
 export async function schoolYearPdf(req: Request, res: Response) {
-  const r = await sy.buildSchoolYearReport(schoolYearQuerySchema.parse(req.query));
+  const r = await getSchoolYearReport(schoolYearQuerySchema.parse(req.query));
   const buffer = await buildSchoolYearPdf(r);
   await logActivity(req.user!.id, 'REPORT', `Kütüphane faaliyet raporu indirildi (PDF): ${r.period.title}`);
   sendFile(res, `${sy.reportFileStem(r)}.pdf`, buffer, 'application/pdf');
+}
+
+export async function saveYearReport(req: Request, res: Response) {
+  const report = await saveCurrentYearReport(req.user!.id);
+  res.json({ report, message: `${report.period.label} raporu güncel verilerle arşive kaydedildi.` });
 }
 
 export async function saveSchoolYear(req: Request, res: Response) {

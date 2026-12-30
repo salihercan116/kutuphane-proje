@@ -90,6 +90,8 @@ export function HBarChart({ title, labels, values }: { title: string; labels: st
 export function summaryItems(r: SchoolYearReport): [string, number | null, string][] {
   const s = r.summary!;
   return [
+    ['Toplam Kitap', s.totalBooks, `${r.period.referenceText} itibarıyla`],
+    ['Toplam Üye (Öğrenci)', s.totalMembers, 'En az bir kez kitap alan'],
     ['Eklenen Kitap', s.addedBooks, 'Dönem içinde sisteme kaydedilen'],
     ['Ödünç Verilen', s.loans, 'Ödünç verme işlemi'],
     ['İade Alınan', s.returns, 'İade alma işlemi'],
@@ -113,9 +115,9 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
     <div className="space-y-6">
       <section>
         <h3 className={print ? 'sy-h' : 'section-title mb-3'}>Genel Değerlendirme</h3>
-        <div className={`grid gap-2 ${print ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'}`}>
+        <div className={print ? 'grid gap-2 grid-cols-3' : 'flex flex-wrap gap-2'}>
           {summaryItems(r).map(([k, v, d]) => (
-            <div key={k} className={print ? 'sy-box' : 'border border-line rounded p-3 bg-card'} data-gosterge={k}>
+            <div key={k} className={print ? 'sy-box' : 'grow basis-[calc(9.5rem*var(--genislik))] border border-line rounded p-3 bg-card'} data-gosterge={k}>
               <div className={print ? 'text-[9pt]' : 'text-12 text-muted'}>{k}</div>
               <div className={print ? 'text-[15pt] font-bold' : 'text-22 font-semibold tabular-nums'}>{v == null ? 'Hesaplanamadı' : fmtNumber(v)}</div>
               {d && <div className={print ? 'text-[8pt]' : 'text-11.5 text-muted'}>{d}</div>}
@@ -133,6 +135,7 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
         <BarChart title="Aylık Ödünç Verilen Kitap Sayısı" labels={r.monthly.map((m) => m.label)} values={r.monthly.map((m) => m.loans)} />
         <BarChart title="Aylık İade Alınan Kitap Sayısı" labels={r.monthly.map((m) => m.label)} values={r.monthly.map((m) => m.returns)} />
         <HBarChart title="En Çok Ödünç Alınan 10 Kitap" labels={r.topBooks.map((b) => `${b.rank}. ${b.name}`)} values={r.topBooks.map((b) => b.count)} />
+        <HBarChart title="Türlere Göre Ödünç Dağılımı" labels={r.types.map((t) => t.name)} values={r.types.map((t) => t.count)} />
         <BarChart title="Aylık Eklenen Kitap Sayısı" labels={r.monthly.map((m) => m.label)} values={r.monthly.map((m) => m.added)} />
       </section>
 
@@ -194,6 +197,34 @@ export function SchoolYearBody({ r, print }: { r: SchoolYearReport; print?: bool
           </table>,
         )}
       </section>
+
+      {r.topReaders.length > 0 && (
+        <section>
+          <h3 className={print ? 'sy-h' : 'section-title mb-3'}>En Aktif 10 Okuyucu</h3>
+          {wrap(
+            <table className={tableCls}>
+              <thead>
+                <tr>
+                  <th>Sıra</th>
+                  <th>Öğrenci</th>
+                  <th>Okul No</th>
+                  <th className="text-right">Ödünç Sayısı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.topReaders.map((x) => (
+                  <tr key={x.rank}>
+                    <td className="tabular-nums">{x.rank}</td>
+                    <td>{x.name}</td>
+                    <td className="tabular-nums">{x.schoolNo}</td>
+                    <td className="text-right tabular-nums">{x.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>,
+          )}
+        </section>
+      )}
 
       {r.summary?.inventoryCounts != null && (
         <section>

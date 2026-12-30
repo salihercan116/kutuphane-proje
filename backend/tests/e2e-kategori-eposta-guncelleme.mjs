@@ -2,7 +2,7 @@
  * Kategori/tür, e-postaya yedekleme ve GitHub güncelleme modülünün uçtan uca testleri.
  * Gerçek sunucuyu geçici klasörlerle başlatır; e-posta sunucusu ve GitHub yerel sahte sunuculardır, dışarıya istek gitmez.
  *
- * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [kategori] [gecis] [eposta] [sade] [guncelleme]
+ * Çalıştırma (backend klasöründe, önce "npm run build"):  node tests/e2e-kategori-eposta-guncelleme.mjs [kategori] [gecis] [eposta] [sade] [yillik] [guncelleme]
  */
 import { execSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -114,6 +114,7 @@ class App {
   }
   sql(fn, readOnly = true) {
     const db = new DatabaseSync(this.db, { readOnly });
+    db.exec('PRAGMA busy_timeout = 5000'); // sunucu aynı anda yazıyorsa beklenir
     try {
       return fn(db);
     } finally {
@@ -351,7 +352,7 @@ async function migrationTest() {
     const app = new App('surum-16', 3982);
     const old = path.join(app.dir, 'prisma');
     fs.cpSync(path.join(BACKEND, 'prisma'), old, { recursive: true });
-    for (const m of ['20261229000000_kategori_eposta', '20261230000000_otomatik_eposta']) fs.rmSync(path.join(old, 'migrations', m), { recursive: true });
+    for (const m of ['20261229000000_kategori_eposta', '20261230000000_otomatik_eposta', '20261231000000_yillik_raporlar']) fs.rmSync(path.join(old, 'migrations', m), { recursive: true });
     execSync(`npx prisma migrate deploy --schema "${path.join(old, 'schema.prisma')}"`, {
       cwd: BACKEND,
       env: { ...process.env, DATABASE_URL: 'file:' + app.db.replace(/\\/g, '/') },
@@ -727,6 +728,158 @@ function installedLayout() {
   return backend;
 }
 
+// ---------------------------------------------------------------- Yıllık rapor ve arşiv
+/** Sunucunun saatini verilen ana kaydıran ön yükleme dosyası */
+function clockAt(when) {
+  const file = path.join(TMP, 'saat.cjs');
+  fs.writeFileSync(file, `const real = Date, now = real.now.bind(real), off = Number(process.env.TEST_SAATI) - now();
+globalThis.Date = new Proxy(real, { construct: (t, a) => (a.length ? new t(...a) : new t(now() + off)), get: (t, k) => (k === 'now' ? () => now() + off : Reflect.get(t, k)) });`);
+  return { NODE_OPTIONS: `--require "${file.replace(/\\/g, '/')}"`, TEST_SAATI: String(new Date(when).getTime()) };
+}
+
+async function yearReportTests() {
+  const smtp = await smtpServer(false);
+  const app = new App('yillik', 3994);
+  const fast = { AUTO_BACKUP_DELAY_MS: '300', AUTO_BACKUP_INTERVAL_MS: '1000', MAIL_RETRY_MS: '500' };
+  const report = async (year, who) => app.call('GET', '/api/reports/school-year?year=' + year, undefined, who);
+  const options = async () => (await app.call('GET', '/api/reports/school-year/options')).data;
+  const year = async (y) => (await options()).years.find((x) => x.startYear === y);
+  const row = (y) => app.sql((db) => db.prepare('SELECT * FROM "yillik_raporlar" WHERE "startYear" = ?').get(y));
+  const reports = () => smtp.mails.map((m) => parseMail(m.raw)).filter((m) => m.subject.startsWith('[Yıllık Rapor]'));
+  /** Sunucuyu verilen tarihte açar; oturum süresi dolmuş olabileceğinden yeniden giriş yapılır */
+  const at = async (when) => {
+    await app.stop();
+    await app.start({ ...fast, ...clockAt(when) });
+    assert((await app.call('POST', '/api/auth/login', { username: 'yonetici', password: 'Gizli12345' })).status === 200, 'giriş');
+  };
+  const lend = async (barcode, first, no) => {
+    const r = await app.call('POST', '/api/loans', { studentFirstName: first, studentLastName: 'Işık', studentSchoolNumber: no, barcode });
+    assert(r.status === 201, 'ödünç: ' + JSON.stringify(r.data));
+    await app.call('POST', '/api/loans/return', { barcode });
+  };
+  try {
+    // 2025-2026 yılı içinde kayıtlar
+    await app.start(clockAt('2026-03-10T10:00:00'));
+    await app.setup();
+    const cat = (await app.call('POST', '/api/categories', { name: 'Edebiyat', types: [{ name: 'Roman' }, { name: 'Şiir' }] })).data.category;
+    const type = (name) => cat.types.find((t) => t.name === name).id;
+    const ids = {};
+    for (const [barcode, name, t] of [['Y-1', 'Çalıkuşu', 'Roman'], ['Y-2', 'Safahat', 'Şiir'], ['Y-3', 'Atlas', null]]) {
+      ids[barcode] = (await app.call('POST', '/api/books', { name, author: 'Yazar', barcode, ...(t ? { categoryId: cat.id, typeId: type(t) } : {}) })).data.book.id;
+    }
+    // Kayıt tarihini veritabanı motoru gerçek saatle yazar; sunucunun saatine getirilir
+    app.sql((db) => db.prepare('UPDATE "Books" SET "createdAt" = ?').run(new Date('2026-03-10T10:00:00').getTime()), false);
+    await lend('Y-1', 'Ayşe', '10');
+    await lend('Y-1', 'Ali', '20');
+    await lend('Y-2', 'Ayşe', '10');
+    await lend('Y-3', 'Ayşe', '10');
+
+    await test('Yıllık rapor: yalnızca yönetici görür ve kaydeder', async () => {
+      await app.staff('hepsi', { kitap_verme: true, kitap_alma: true, uye_yonetimi: true, kitap_ekleme: true, kitap_duzenleme: true });
+      const r = [await report(2025, 'hepsi'), await app.call('POST', '/api/reports/school-year/save', undefined, 'hepsi'), await app.call('POST', '/api/reports/school-year/save', undefined, 'kimse')];
+      assert(r.map((x) => x.status).join() === '403,403,401', r.map((x) => x.status).join());
+    });
+
+    await test('Yıllık rapor: süren yıl en üstte ve seçili; toplamlar, tür dağılımı ve en aktif okuyucular doğru', async () => {
+      const o = await options();
+      assert(o.current === 2025 && o.years[0].label === '2025-2026' && o.years[0].ongoing && !o.years[0].locked && o.years[0].savedAt === null, JSON.stringify(o));
+      const r = (await report(2025)).data;
+      const s = r.summary;
+      assert([s.totalBooks, s.totalMembers, s.loans, s.returns].join() === '3,2,4,4', JSON.stringify(s));
+      assert(r.types.map((t) => t.name + t.count).join() === 'Roman2,Şiir1,Tür Belirtilmemiş1', JSON.stringify(r.types));
+      assert(!JSON.stringify(r).includes('Edebiyat'), 'kategori adı raporda');
+      assert(r.topReaders.map((x) => x.name + x.count).join() === 'Ayşe Işık3,Ali Işık1' && r.topBooks[0].name === 'Çalıkuşu', JSON.stringify(r.topReaders));
+    });
+
+    await test('Yıllık rapor: Güncelle / Kaydet arşivdeki kaydı yeniler, ikinci kayıt oluşmaz', async () => {
+      const save = () => app.call('POST', '/api/reports/school-year/save');
+      const first = await save();
+      assert(first.status === 200 && row(2025).loanCount === 4, JSON.stringify(first.data).slice(0, 200));
+      await lend('Y-2', 'Ali', '20');
+      assert((await report(2025)).data.summary.loans === 5 && row(2025).loanCount === 4, 'kaydetmeden arşiv değişti');
+      assert((await save()).status === 200 && row(2025).loanCount === 5, 'güncellenmedi');
+      const r = row(2025);
+      assert([r.label, r.totalBooks, r.totalMembers, r.returnCount, r.eposta_gonderildi].join() === '2025-2026,3,2,5,', JSON.stringify({ ...r, report: '' }));
+      assert(app.sql((db) => db.prepare('SELECT COUNT(*) AS n FROM "yillik_raporlar"').get().n) === 1, 'birden fazla kayıt');
+    });
+
+    const mail = { host: 'localhost', port: smtp.port, security: 'starttls', username: 'kutuphane@okul.test', fromAddress: 'kutuphane@okul.test', toAddress: 'mudur@okul.test', password: SMTP_PASSWORD };
+    assert((await app.call('PUT', '/api/backup/mail', mail)).status === 200, 'e-posta ayarı');
+
+    await test('Yıl sonu e-postası: otomatik yedekleme kapalıyken ve 15 Haziran 18:00 öncesinde gönderilmez', async () => {
+      await at('2026-06-16T19:00:00');
+      await sleep(2500);
+      assert(smtp.mails.length === 0, 'kapalıyken gönderildi');
+      assert((await app.call('PUT', '/api/backup/mail/auto', { frequencyDays: 30, autoTime: '18:00' })).status === 200, 'açma');
+      await at('2026-06-15T17:30:00');
+      await sleep(2500);
+      assert(reports().length === 0, 'erken gönderildi');
+    });
+
+    await test('Yıl sonu e-postası: hata uygulamayı durdurmaz, geçmişe bir kez yazılır, düzelince bir kez gönderilir', async () => {
+      smtp.behaviour = { rejectTo: true };
+      await at('2026-06-17T09:00:00');
+      const failures = async () => (await app.call('GET', '/api/activity?action=MAIL_REPORT_FAILED&pageSize=5')).data.total;
+      await until(async () => (await failures()) === 1, 'hata kaydı');
+      const n = smtp.connections;
+      await until(() => smtp.connections >= n + 3, 'yeniden deneme');
+      assert((await failures()) === 1 && row(2025).eposta_gonderildi === null && (await app.call('GET', '/api/books')).status === 200, 'hata durumu');
+      smtp.behaviour = {};
+      await until(() => reports().length > 0, 'gönderim');
+      await sleep(2500);
+      assert(reports().length === 1, 'yinelendi: ' + reports().length);
+      const m = reports()[0];
+      assert(m.subject === '[Yıllık Rapor] 2025-2026 Eğitim-Öğretim Yılı Kütüphane Raporu', m.subject);
+      assert(m.attachment.name === 'Kutuphane_Faaliyet_Raporu_2025-2026.pdf' && m.attachment.content.subarray(0, 5).toString() === '%PDF-', 'PDF eki');
+      assert(row(2025).eposta_gonderildi && (await year(2025)).mailedAt, 'gönderildi işareti');
+      return m.subject;
+    });
+
+    await test('Yıl sonu e-postası: yeniden açılışta ve rapor güncellenince aynı yıl için ikinci kez gitmez', async () => {
+      assert((await app.call('POST', '/api/reports/school-year/save')).status === 200, 'güncelleme');
+      await at('2026-06-20T09:00:00');
+      await sleep(2500);
+      assert(reports().length === 1 && row(2025).eposta_gonderildi, 'yeniden gönderildi');
+    });
+
+    let final;
+    await test('Yıl bitince rapor kendiliğinden arşivlenir ve kilitlenir; Güncelle reddedilir', async () => {
+      await at('2026-07-02T09:00:00');
+      await until(async () => (await year(2025)).locked, 'arşivlenmedi');
+      final = (await report(2025)).data;
+      assert(!final.period.ongoing && /^02\.07\.2026/.test(final.generatedAt) && final.summary.loans === 5, JSON.stringify(final.period));
+      const r = await app.call('POST', '/api/reports/school-year/save');
+      assert(r.status === 409 && /tamamlandı/.test(r.data.message ?? r.data.error?.message ?? JSON.stringify(r.data)), JSON.stringify(r.data));
+      assert(row(2025).eposta_gonderildi, 'gönderildi işareti silindi');
+    });
+
+    await test('Kilitli yıl: kayıtlar silinse ve yıl tarihleri değişse de aynı görünür; PDF ve Excel indirilebilir', async () => {
+      await at('2026-10-05T09:00:00');
+      app.sql((db) => db.exec('DELETE FROM "Loans"; DELETE FROM "Books";'), false);
+      await app.call('PUT', '/api/settings/school-year', { schoolYearStart: '09-15', schoolYearEnd: '06-20' });
+      await app.call('POST', '/api/books', { name: 'Yeni', author: 'Yazar', barcode: 'Y-9' });
+      const o = await options();
+      assert(o.current === 2026 && o.years.map((y) => y.label + y.locked).join() === '2026-2027false,2025-2026true', JSON.stringify(o.years));
+      assert(JSON.stringify((await report(2025)).data) === JSON.stringify(final), 'arşiv değişti');
+      const pdf = await app.call('GET', '/api/reports/school-year.pdf?year=2025');
+      const xlsx = await app.call('GET', '/api/reports/school-year.xlsx?year=2025');
+      assert(pdf.data.subarray(0, 5).toString() === '%PDF-' && xlsx.data.subarray(0, 2).toString() === 'PK', 'indirme');
+      const sheet = await JSZip.loadAsync(xlsx.data).then((z) => z.file('xl/sharedStrings.xml').async('string'));
+      assert(sheet.includes('Ayşe Işık') && sheet.includes('Roman') && sheet.includes('Çalıkuşu'), 'Excel içeriği');
+      assert((await app.call('POST', '/api/reports/school-year/save')).status === 200 && row(2026).loanCount === 0, 'yeni yıl kaydı');
+      assert(JSON.stringify((await report(2025)).data) === JSON.stringify(final), 'yeni yıl kaydı arşivi bozdu');
+    });
+
+    await test('Ertesi yıl haziranında yeni yılın raporu ayrıca gönderilir', async () => {
+      await at('2027-06-15T18:05:00');
+      await until(() => reports().length === 2, 'ikinci yıl');
+      assert(reports()[1].subject === '[Yıllık Rapor] 2026-2027 Eğitim-Öğretim Yılı Kütüphane Raporu', reports()[1].subject);
+    });
+  } finally {
+    await app.stop();
+  }
+}
+
 async function updateTests() {
   const gh = await githubServer();
   const env = { GUNCELLEME_API: gh.url, GUNCELLEME_DEPOSU: 'ornek/kutuphane' };
@@ -853,7 +1006,7 @@ async function updateTests() {
 }
 
 console.log('Geçici test klasörü:', TMP);
-const ALL = { kategori: categoryTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, guncelleme: updateTests };
+const ALL = { kategori: categoryTests, gecis: migrationTest, eposta: mailTests, sade: simpleMailTests, yillik: yearReportTests, guncelleme: updateTests };
 const wanted = process.argv.slice(2);
 const groups = Object.keys(ALL).filter((k) => !wanted.length || wanted.includes(k)).map((k) => ALL[k]);
 const results = await Promise.allSettled(groups.map((g) => g()));

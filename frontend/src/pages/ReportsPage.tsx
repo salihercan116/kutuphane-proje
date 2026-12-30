@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BarChart3, Download, FileDown, Loader2, Printer, ShieldAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { BarChart3, Download, FileDown, Loader2, Lock, Printer, Save, ShieldAlert } from 'lucide-react';
 import { api, download, qs } from '../services/api';
-import { fmtDate, todayInput, toInputDate } from '../services/format';
+import { fmtDate, fmtDateTime, todayInput, toInputDate } from '../services/format';
 import type { PrintKind, ReportType, SchoolYearOptions, SchoolYearReport } from '../types';
 import { Notice, PageHeader, SHELF_NONE, SHELF_NONE_LABEL, Spinner } from '../components/ui';
 import { periodParams, SchoolYearBody } from '../components/SchoolYearView';
@@ -148,121 +148,134 @@ export default function ReportsPage() {
   );
 }
 
+const CUSTOM = 'ozel';
+
 /**
- * EĞİTİM ÖĞRETİM YILI RAPORU (Kütüphane Faaliyet Raporu)
- * Seçilen dönemin istatistikleri geçmiş kayıtlardan hesaplanır. Öğrenci kişisel bilgisi içermez.
+ * EĞİTİM-ÖĞRETİM YILI RAPORLARI (Kütüphane Faaliyet Raporu)
+ * Süren yıl güncel kayıtlardan hesaplanır, istenince arşive kaydedilir. Tamamlanan yıllar arşivden aynen gelir.
  */
 function SchoolYearSection() {
   const [opts, setOpts] = useState<SchoolYearOptions | null>(null);
-  const [mode, setMode] = useState<'year' | 'custom'>('year');
-  const [year, setYear] = useState<number | null>(null);
+  /** Başlangıç yılı veya özel tarih aralığı */
+  const [choice, setChoice] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState(todayInput());
   const [report, setReport] = useState<SchoolYearReport | null>(null);
-  const [shown, setShown] = useState<Record<string, string> | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState<'' | 'show' | 'pdf' | 'xlsx' | 'save'>('');
   const [error, setError] = useState('');
   const toast = useToast();
 
+  const load = () => api.get<SchoolYearOptions>('/api/reports/school-year/options').then((o) => (setOpts(o), o));
+
   useEffect(() => {
-    api
-      .get<SchoolYearOptions>('/api/reports/school-year/options')
+    load()
       .then((o) => {
-        setOpts(o);
-        setYear(o.current);
+        setChoice(String(o.current));
         const cur = o.years.find((y) => y.startYear === o.current);
         if (cur) setFrom(toInputDate(cur.from));
       })
       .catch((e) => setError((e as Error).message));
   }, []);
 
-  const show = async () => {
+  const custom = choice === CUSTOM;
+  const year = opts?.years.find((y) => String(y.startYear) === choice);
+  const params = periodParams(custom ? { from, to } : { year: year?.startYear });
+  const ready = custom ? !!from && !!to : !!year;
+
+  /** Seçim değişince önceki dönemin raporu ekranda kalmaz */
+  const change = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setReport(null);
     setError('');
-    if (mode === 'custom' && (!from || !to)) {
-      setError('Lütfen başlangıç ve bitiş tarihini seçin.');
-      return;
-    }
-    const params = periodParams(mode === 'year' ? { year } : { from, to });
-    setLoading(true);
-    try {
-      setReport(await api.get<SchoolYearReport>(`/api/reports/school-year${qs(params)}`));
-      setShown(params);
-    } catch (e) {
-      setReport(null);
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
   };
 
-  const file = async (kind: 'xlsx' | 'pdf') => {
-    if (!shown) return;
+  const run = async (kind: typeof busy, action: () => Promise<void>) => {
     setBusy(kind);
+    setError('');
     try {
-      toast.success(`${await download(`/api/reports/school-year.${kind}${qs(shown)}`)} indirildi.`);
+      await action();
     } catch (e) {
-      toast.error((e as Error).message);
+      setError((e as Error).message);
     } finally {
       setBusy('');
     }
   };
+  const show = () => run('show', async () => setReport(await api.get<SchoolYearReport>(`/api/reports/school-year${qs(params)}`)));
+  const file = (kind: 'xlsx' | 'pdf') =>
+    run(kind, async () => {
+      toast.success(`${await download(`/api/reports/school-year.${kind}${qs(params)}`)} indirildi.`);
+    });
+  const save = () =>
+    run('save', async () => {
+      const r = await api.post<{ report: SchoolYearReport; message: string }>('/api/reports/school-year/save');
+      setReport(r.report);
+      toast.success(r.message);
+      await load();
+    });
+  const icon = (kind: typeof busy, Icon: LucideIcon) => (busy === kind ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} />);
 
   return (
     <section className="border border-line rounded p-5 mb-8">
       <div className="mb-4">
-        <h2 className="text-17 font-semibold">Eğitim Öğretim Yılı Raporu</h2>
+        <h2 className="text-17 font-semibold">Eğitim-Öğretim Yılı Raporları</h2>
         <p className="text-muted mt-1 text-13.5">
-          Kütüphane Faaliyet Raporu: seçilen dönemin ödünç, iade, kitap ekleme, sayım ve durum istatistikleri geçmiş kayıtlardan hesaplanır.
-          <b className="text-ink"> Öğrenci kişisel bilgisi içermez.</b>
-          {opts && (
-            <>
-              {' '}
-              Eğitim öğretim yılı tarihleri ({opts.start.split('-').reverse().join('.')} – {opts.end.split('-').reverse().join('.')}){' '}
-              <Link to="/ayarlar#egitim-ogretim-yili" className="underline">
-                Ayarlar
-              </Link>{' '}
-              ekranından değiştirilebilir.
-            </>
-          )}
+          Yılın ödünç, iade, kitap, tür ve okuyucu özeti. Biten yılların raporu arşivde değişmeden saklanır. Otomatik e-posta yedekleme açıksa
+          rapor her yıl haziran ayında e-postayla da gönderilir.
         </p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="max-w-full">
-          <label className="label" htmlFor="sy-mode">Dönem</label>
-          <select id="sy-mode" className="input w-56 max-w-full" value={mode} onChange={(e) => setMode(e.target.value as 'year' | 'custom')}>
-            <option value="year">Eğitim öğretim yılı</option>
-            <option value="custom">Özel tarih aralığı</option>
+          <label className="label" htmlFor="sy-year">Eğitim-Öğretim Yılı</label>
+          <select id="sy-year" className="input w-56 max-w-full" value={choice} onChange={change(setChoice)} disabled={!opts || !!busy}>
+            {opts?.years.map((y) => (
+              <option key={y.startYear} value={y.startYear}>
+                {y.label}
+                {y.startYear === opts.current ? ' (Aktif yıl)' : ''}
+              </option>
+            ))}
+            <option value={CUSTOM}>Özel tarih aralığı</option>
           </select>
         </div>
-        {mode === 'year' ? (
-          <div className="max-w-full">
-            <label className="label" htmlFor="sy-year">Eğitim Öğretim Yılı</label>
-            <select id="sy-year" className="input w-64 max-w-full" value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))} disabled={!opts}>
-              {opts?.years.map((y) => (
-                <option key={y.startYear} value={y.startYear}>
-                  {y.label} ({fmtDate(y.from).slice(0, 5)} – {fmtDate(y.to).slice(0, 5)})
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
+        {custom && (
           <>
             <div>
               <label className="label" htmlFor="sy-from">Başlangıç Tarihi</label>
-              <input id="sy-from" type="date" className="input w-44" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input id="sy-from" type="date" className="input w-44" value={from} onChange={change(setFrom)} />
             </div>
             <div>
               <label className="label" htmlFor="sy-to">Bitiş Tarihi</label>
-              <input id="sy-to" type="date" className="input w-44" value={to} onChange={(e) => setTo(e.target.value)} />
+              <input id="sy-to" type="date" className="input w-44" value={to} onChange={change(setTo)} />
             </div>
           </>
         )}
-        <button className="btn-primary" onClick={show} disabled={loading || (mode === 'year' && !year)}>
-          {loading ? <Loader2 size={16} className="animate-spin" /> : <BarChart3 size={16} />} Raporu Göster
+        <button className="btn-primary" onClick={show} disabled={!ready || !!busy}>
+          {icon('show', BarChart3)} Raporu Görüntüle
+        </button>
+        <button className="btn-secondary" onClick={() => file('pdf')} disabled={!ready || !!busy}>
+          {icon('pdf', FileDown)} Raporu İndir (PDF)
+        </button>
+        <button className="btn-secondary" onClick={() => file('xlsx')} disabled={!ready || !!busy}>
+          {icon('xlsx', Download)} Excel
         </button>
       </div>
+
+      {year && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 text-muted">
+          {year.startYear === opts?.current && !year.locked && (
+            <button className="btn-secondary btn-sm" onClick={save} disabled={!!busy}>
+              {icon('save', Save)} Aktif Yıl Raporunu Güncelle / Kaydet
+            </button>
+          )}
+          <span className="inline-flex items-center gap-1.5" data-testid="arsiv-durumu">
+            {year.locked && <Lock size={14} className="shrink-0" />}
+            {year.locked ? 'Yıl tamamlandı, rapor arşivde kilitli' : 'Arşive son kayıt'}
+            {year.locked ? ' · ' : ': '}
+            {year.savedAt ? fmtDateTime(year.savedAt) : 'Henüz kaydedilmedi'}
+            {year.mailedAt && ` · E-postayla gönderildi: ${fmtDate(year.mailedAt)}`}
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className="mt-4">
@@ -270,36 +283,30 @@ function SchoolYearSection() {
         </div>
       )}
 
-      {report && shown && (
+      {report && (
         <div className="mt-6 pt-5 border-t border-line space-y-5">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
               <h3 className="text-16 font-semibold" data-testid="sy-baslik">
-                {report.period.custom ? report.period.title : `${report.period.label} Eğitim Öğretim Yılı`}
+                {report.period.custom ? report.period.title : `${report.period.label} Eğitim-Öğretim Yılı`}
               </h3>
               <p className="text-13 text-muted">
                 {report.period.fromText} – {report.period.toText} · Rapor tarihi: {report.generatedAt}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn-secondary btn-sm" onClick={() => file('xlsx')} disabled={!!busy}>
-                {busy === 'xlsx' ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Excel
-              </button>
-              <button className="btn-secondary btn-sm" onClick={() => file('pdf')} disabled={!!busy}>
-                {busy === 'pdf' ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />} PDF
-              </button>
-              <button className="btn-secondary btn-sm" onClick={() => window.open(`/yazdir-faaliyet${qs(shown)}`, '_blank', 'noopener')}>
-                <Printer size={15} /> Yazdır
-              </button>
-            </div>
+            <button className="btn-secondary btn-sm" onClick={() => window.open(`/yazdir-faaliyet${qs(params)}`, '_blank', 'noopener')}>
+              <Printer size={15} /> Yazdır
+            </button>
           </div>
-          {report.notes.map((n) => (
-            <Notice key={n} kind="info">
-              {n}
-            </Notice>
-          ))}
           {!report.available && <Notice kind="warning">{report.unavailableReason}</Notice>}
           {report.available && <SchoolYearBody r={report} />}
+          {report.notes.length > 0 && (
+            <ul className="list-disc pl-5 text-12 text-muted space-y-1">
+              {report.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>

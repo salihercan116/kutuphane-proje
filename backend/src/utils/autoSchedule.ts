@@ -1,5 +1,5 @@
 /** hh:dd saatini verilen günden `days` gün sonrasına uygular (yaz saati geçişinde saat kaymaz) */
-function atTime(day: Date, days: number, time: string) {
+export function atTime(day: Date, days: number, time: string) {
   const [h, m] = time.split(':').map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + days, h, m);
 }

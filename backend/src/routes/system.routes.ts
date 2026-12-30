@@ -11,6 +11,7 @@ r.get('/reports/school-year/options', requireRole('ADMIN'), wrap(c.schoolYearOpt
 r.get('/reports/school-year', requireRole('ADMIN'), wrap(c.schoolYearReport));
 r.get('/reports/school-year.xlsx', requireRole('ADMIN'), wrap(c.schoolYearExcel));
 r.get('/reports/school-year.pdf', requireRole('ADMIN'), wrap(c.schoolYearPdf));
+r.post('/reports/school-year/save', requireRole('ADMIN'), wrap(c.saveYearReport));
 r.put('/settings/school-year', requireRole('ADMIN'), wrap(c.saveSchoolYear));
 r.get('/system/info', requireRole('ADMIN'), wrap(c.healthInfo));
 r.get('/system/health/checks', requireRole('ADMIN'), wrap(c.healthChecks));

@@ -8,6 +8,7 @@ import { applyPendingMigrations } from './migrate';
 import { recordAppVersion, syncAll } from './services/sync.service';
 import { startBackupScheduler, waitForBackupIdle } from './services/backup.service';
 import { startMailScheduler } from './services/mailbackup.service';
+import { startYearArchiver } from './services/yearlyreport.service';
 import { cleanupUpdateFiles } from './services/update.service';
 
 async function main() {
@@ -57,6 +58,7 @@ async function main() {
     // Otomatik yedekleme: açılıştan kısa süre sonra (kaçırılan yedek varsa) ve ardından saatte bir denetlenir
     startBackupScheduler();
     startMailScheduler();
+    startYearArchiver();
     cleanupUpdateFiles();
   });
 

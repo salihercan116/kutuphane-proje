@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { prisma } from '../db';
 import { AppError, badRequest, conflict } from '../utils/errors';
-import { firstAutoAt, followingAutoAt } from '../utils/autoSchedule';
+import { atTime, firstAutoAt, followingAutoAt } from '../utils/autoSchedule';
 import { formatDate, formatDateTime, startOfDay } from '../utils/dates';
 import { decryptSecret, encryptSecret } from '../utils/secret';
 import { cleanAppPassword, findMailHost, isPersonalMicrosoft, knownMailHost, providerOf } from '../utils/mailServer';
@@ -10,6 +10,9 @@ import { trustSystemCertificates } from '../utils/systemCa';
 import type { MailAutoInput, MailSendInput, MailSettingsInput } from '../validators/settings.validator';
 import { diff, logActivity } from './activity.service';
 import { createManualBackup, withTemporaryBackup } from './backup.service';
+import { buildSchoolYearExcel, buildSchoolYearPdf } from './schoolyear.export';
+import { reportFileStem } from './schoolyear.service';
+import { markMailed, reportToMail } from './yearlyreport.service';
 import { getSettings } from './settings.service';
 
 /**
@@ -87,33 +90,37 @@ async function summary() {
   return { books, members: students.length, activeLoans };
 }
 
-async function deliver(s: MailSettings, backup: { name: string; file: string }, kind: 'Otomatik' | 'Manuel') {
+/** Kayıtlı gönderici ve alıcıyla e-posta gönderir */
+async function post(s: MailSettings, subject: string, lines: string[], attachment: { name: string; type: string; content: Buffer }) {
   const password = decryptSecret(s.passwordEnc);
   if (password === null) throw new MailError('Kayıtlı e-posta şifresi okunamadı, yeniden girilmesi gerekiyor.', true);
   trustSystemCertificates();
-  const now = formatDateTime(new Date());
-  const [n, general] = await Promise.all([summary(), getSettings()]);
   await sendMail(
     { host: s.host, port: s.port, security: s.security === 'tls' ? 'tls' : 'starttls', username: s.username, password },
-    {
-      from: s.fromAddress,
-      to: s.toAddress,
-      subject: `[${kind} Yedek] Kütüphane Veritabanı - ${formatDate(new Date())}`,
-      text: [
-        `${general.schoolName || 'Okul'} – ${general.libraryName}`,
-        '',
-        `Yedek türü             : ${kind}`,
-        `Yedekleme tarihi/saati : ${now}`,
-        `Toplam kitap           : ${n.books}`,
-        `Toplam üye (öğrenci)   : ${n.members}`,
-        `Aktif ödünç            : ${n.activeLoans}`,
-        `Yedek dosyası          : ${backup.name}`,
-        '',
-        'Yedek ektedir. Geri yüklemek için: Ayarlar > Yedeği Geri Yükle.',
-        'Bu dosya öğrenci bilgileri içerir; yetkisiz kişilerle paylaşmayın.',
-      ].join('\r\n'),
-      attachment: { name: backup.name, type: 'application/zip', content: fs.readFileSync(backup.file) },
-    },
+    { from: s.fromAddress, to: s.toAddress, subject, text: lines.join('\r\n'), attachment },
+  );
+}
+
+async function deliver(s: MailSettings, backup: { name: string; file: string }, kind: 'Otomatik' | 'Manuel') {
+  const now = formatDateTime(new Date());
+  const [n, general] = await Promise.all([summary(), getSettings()]);
+  await post(
+    s,
+    `[${kind} Yedek] Kütüphane Veritabanı - ${formatDate(new Date())}`,
+    [
+      `${general.schoolName || 'Okul'} – ${general.libraryName}`,
+      '',
+      `Yedek türü             : ${kind}`,
+      `Yedekleme tarihi/saati : ${now}`,
+      `Toplam kitap           : ${n.books}`,
+      `Toplam üye (öğrenci)   : ${n.members}`,
+      `Aktif ödünç            : ${n.activeLoans}`,
+      `Yedek dosyası          : ${backup.name}`,
+      '',
+      'Yedek ektedir. Geri yüklemek için: Ayarlar > Yedeği Geri Yükle.',
+      'Bu dosya öğrenci bilgileri içerir; yetkisiz kişilerle paylaşmayın.',
+    ],
+    { name: backup.name, type: 'application/zip', content: fs.readFileSync(backup.file) },
   );
 }
 
@@ -241,10 +248,72 @@ export async function runMailBackupIfDue(now = new Date()) {
   }
 }
 
+/** Yıllık rapor her yıl bu günden itibaren, ay bitene kadar ilk fırsatta bir kez gönderilir (15 Haziran) */
+const REPORT_MONTH = 5;
+const REPORT_DAY = 15;
+let reportRetryAt = 0;
+let lastReportError = '';
+
+/** Otomatik e-posta yedeği açıksa haziranda o yılın raporunu arşive kaydedip gönderir */
+export async function runYearReportMailIfDue(now = new Date()) {
+  if (sending || now.getMonth() !== REPORT_MONTH || Date.now() < reportRetryAt) return;
+  const s = await getMailSettings();
+  if (!s.frequencyDays || now < atTime(new Date(now.getFullYear(), REPORT_MONTH, REPORT_DAY), 0, s.autoTime)) return;
+  const due = await reportToMail();
+  if (!due || sending) return;
+  sending = true;
+  const title = `${due.report.period.label} Eğitim-Öğretim Yılı Kütüphane Raporu`;
+  const system = { username: 'Sistem' };
+  try {
+    const n = due.report.summary!;
+    const stem = reportFileStem(due.report);
+    // PDF yazı tipi bulunamayan bilgisayarda Excel gönderilir
+    const attachment = await buildSchoolYearPdf(due.report).then(
+      (content) => ({ name: `${stem}.pdf`, type: 'application/pdf', content }),
+      async () => ({ name: `${stem}.xlsx`, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', content: await buildSchoolYearExcel(due.report) }),
+    );
+    await post(
+      s,
+      `[Yıllık Rapor] ${title}`,
+      [
+        `${due.report.schoolName || 'Okul'} – ${due.report.libraryName}`,
+        '',
+        title,
+        `Rapor tarihi           : ${due.report.generatedAt}`,
+        `Toplam kitap           : ${n.totalBooks}`,
+        `Toplam üye (öğrenci)   : ${n.totalMembers}`,
+        `Ödünç verilen kitap    : ${n.loans}`,
+        `İade alınan kitap      : ${n.returns}`,
+        '',
+        'Rapor ektedir. Öğrenci adı ve okul numarası içerir; yetkisiz kişilerle paylaşmayın.',
+      ],
+      attachment,
+    );
+    await markMailed(due.startYear);
+    lastReportError = '';
+    await logActivity(null, 'MAIL_REPORT', `Yıllık rapor e-postayla gönderildi: ${due.report.period.title}`, prisma, {
+      ...system,
+      details: [{ field: 'Hedef Adres', before: '—', after: s.toAddress }],
+    });
+  } catch (e) {
+    reportRetryAt = Date.now() + RETRY_MS * (e instanceof MailError && e.passwordRejected ? 6 : 1);
+    // Aynı hata her denemede yeniden yazılmaz
+    const message = messageOf(e);
+    if (message !== lastReportError) await logActivity(null, 'MAIL_REPORT_FAILED', `Yıllık rapor e-postayla gönderilemedi: ${message}`, prisma, system);
+    lastReportError = message;
+  } finally {
+    sending = false;
+  }
+}
+
 /** Açılıştan kısa süre sonra ve ardından dakikada bir otomatik gönderim zamanını denetler */
 export function startMailScheduler() {
   const ms = (value: string | undefined, fallback: number) => (Number(value) >= 100 ? Number(value) : fallback);
-  const tick = () => void runMailBackupIfDue().catch(() => undefined);
+  const tick = () =>
+    void runMailBackupIfDue()
+      .catch(() => undefined)
+      .then(() => runYearReportMailIfDue())
+      .catch(() => undefined);
   setTimeout(tick, ms(process.env.AUTO_BACKUP_DELAY_MS, 20_000)).unref();
   setInterval(tick, ms(process.env.AUTO_BACKUP_INTERVAL_MS, 60_000)).unref();
 }

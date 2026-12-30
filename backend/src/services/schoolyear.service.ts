@@ -13,7 +13,7 @@ import { getSettings } from './settings.service';
  * - Tüm sayılar veritabanındaki GEÇMİŞ kayıtlardan hesaplanır (ödünç verilme/iade tarihleri, kitap kayıt tarihi,
  *   durum değişikliği tarihçesi, sayım kayıtları). Kitapların bugünkü durumu kullanılmaz.
  * - Veri yetersizse değer tahmin edilmez; hesaplanamadığı açıkça belirtilir.
- * - Öğrenci kişisel bilgisi İÇERMEZ (yalnızca okul numarası üzerinden farklı öğrenci SAYISI).
+ * - Yıl raporu en aktif okuyucuların adını ve okul numarasını içerir; özel tarih aralığı raporu öğrenci bilgisi içermez.
  */
 
 /** Kitap durumu tarihçesi ve sayım kayıtlarının tutulmaya başlandığı veritabanı güncellemesi */
@@ -172,24 +172,38 @@ export async function buildSchoolYearReport(q: PeriodQuery) {
       monthly: [],
       busiestMonths: [],
       topBooks: [],
+      types: [],
+      topReaders: [],
       counts: [],
     };
   }
   if (first > from) notes.push(`Uygulamadaki ilk kayıt ${formatDate(first)} tarihlidir; bu tarihten önceki döneme ait kayıt bulunmamaktadır.`);
 
   const range = { gte: from, lte: to };
-  const [addedRows, loanRows, returnRows, outAtRef, condLogs, countRows] = await Promise.all([
+  const [addedRows, loanRows, returnRows, outAtRef, condLogs, countRows, totalBooks, members] = await Promise.all([
     prisma.book.findMany({ where: { createdAt: range }, select: { createdAt: true } }),
-    prisma.loan.findMany({ where: { loanDate: range }, select: { bookId: true, loanDate: true, dueDate: true, returnDate: true, studentSchoolNumber: true } }),
+    prisma.loan.findMany({ where: { loanDate: range }, select: { bookId: true, loanDate: true, dueDate: true, returnDate: true, studentSchoolNumber: true, studentFirstName: true, studentLastName: true }, orderBy: { loanDate: 'asc' } }),
     prisma.loan.findMany({ where: { returnDate: range }, select: { returnDate: true } }),
     prisma.loan.count({ where: { loanDate: { lte: ref }, OR: [{ returnDate: null }, { returnDate: { gt: ref } }] } }),
     prisma.bookConditionLog.findMany({ where: { createdAt: range, toCondition: { in: ['DAMAGED', 'LOST'] } }, select: { toCondition: true } }),
     prisma.inventoryCount.findMany({ where: { startedAt: range }, orderBy: { startedAt: 'asc' } }),
+    prisma.book.count({ where: { createdAt: { lte: ref }, OR: [{ isArchived: false }, { archivedAt: { gt: ref } }] } }),
+    prisma.loan.findMany({ where: { loanDate: { lte: ref } }, distinct: ['studentSchoolNumber'], select: { studentSchoolNumber: true } }),
   ]);
 
   // Geciken: dönemde verilip geç iade edilen veya rapor/dönem sonu tarihinde iade süresi geçmiş olan ödünçler
   const overdue = loanRows.filter((l) => (l.returnDate ? l.returnDate > l.dueDate : false) || ((!l.returnDate || l.returnDate > ref) && l.dueDate < ref)).length;
-  const students = new Set(loanRows.map((l) => normalizeSearch(l.studentSchoolNumber).toLocaleUpperCase('tr-TR')).filter(Boolean));
+  const studentKey = (l: { studentSchoolNumber: string }) => normalizeSearch(l.studentSchoolNumber);
+  const readers = new Map<string, { name: string; schoolNo: string; count: number }>();
+  for (const l of loanRows) {
+    const key = studentKey(l);
+    // Öğrencinin adı son ödünç kaydındaki hâliyle yazılır
+    if (key) readers.set(key, { name: `${l.studentFirstName} ${l.studentLastName}`.trim(), schoolNo: l.studentSchoolNumber, count: (readers.get(key)?.count ?? 0) + 1 });
+  }
+  const topReaders = period.custom
+    ? []
+    : [...readers.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'tr')).slice(0, 10).map((x, i) => ({ rank: i + 1, ...x }));
+  if (topReaders.length) notes.push('Bu rapor öğrenci adı ve okul numarası içerir; yetkisiz kişilerle paylaşmayın.');
 
   // Durum tarihçesi ve sayım kayıtları sürüm 1.1 ile tutulmaya başlandı: öncesi için tahmin yapılmaz
   const tracking = await migrationDate(CONDITION_TRACKING_MIGRATION);
@@ -224,15 +238,26 @@ export async function buildSchoolYearReport(q: PeriodQuery) {
   const perBook = new Map<number, number>();
   loanRows.forEach((l) => perBook.set(l.bookId, (perBook.get(l.bookId) || 0) + 1));
   const bookInfo = perBook.size
-    ? await prisma.book.findMany({ where: { id: { in: [...perBook.keys()] } }, select: { id: true, name: true, author: true } })
+    ? await prisma.book.findMany({ where: { id: { in: [...perBook.keys()] } }, select: { id: true, name: true, author: true, type: { select: { name: true } } } })
     : [];
   const titles = new Map<string, { name: string; author: string; count: number }>();
+  const perType = new Map<string, { name: string; count: number }>();
   for (const b of bookInfo) {
     const key = `${normalizeSearch(b.name)}|${normalizeSearch(b.author)}`;
     const t = titles.get(key) ?? { name: b.name, author: b.author, count: 0 };
     t.count += perBook.get(b.id) || 0;
     titles.set(key, t);
+    const type = b.type ? normalizeSearch(b.type.name) : '';
+    const g = perType.get(type) ?? { name: b.type?.name ?? 'Tür Belirtilmemiş', count: 0 };
+    g.count += perBook.get(b.id) || 0;
+    perType.set(type, g);
   }
+  // Ödünç verilen kitapların türlere dağılımı: ilk 10 tür, kalanı "Diğer"; türü olmayan kitaplar sonda
+  const noType = perType.get('');
+  perType.delete('');
+  const sortedTypes = [...perType.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'tr'));
+  const otherTypes = sortedTypes.slice(10).reduce((n, t) => n + t.count, 0);
+  const types = [...sortedTypes.slice(0, 10), ...(otherTypes ? [{ name: 'Diğer', count: otherTypes }] : []), ...(noType ? [noType] : [])];
   const topBooks = [...titles.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'tr'))
     .slice(0, 10)
@@ -253,12 +278,14 @@ export async function buildSchoolYearReport(q: PeriodQuery) {
     unavailableReason: null,
     notes,
     summary: {
+      totalBooks,
+      totalMembers: new Set(members.map(studentKey).filter(Boolean)).size,
       addedBooks: addedRows.length,
       loans: loanRows.length,
       returns: returnRows.length,
       inHandsAtEnd: outAtRef,
       overdue,
-      distinctStudents: students.size,
+      distinctStudents: readers.size,
       inventoryCounts: conditionAvailable ? countRows.length : null,
       completedCounts: conditionAvailable ? countRows.filter((c) => c.status === 'COMPLETED').length : null,
       damagedMarked: conditionAvailable ? condLogs.filter((c) => c.toCondition === 'DAMAGED').length : null,
@@ -267,6 +294,8 @@ export async function buildSchoolYearReport(q: PeriodQuery) {
     monthly,
     busiestMonths,
     topBooks,
+    types,
+    topReaders,
     counts: conditionAvailable ? counts : [],
   };
 }
@@ -277,6 +306,8 @@ export function summaryRows(r: SchoolYearReport): [string, string, string][] {
   const s = r.summary;
   const v = (n: number | null) => (n == null ? 'Hesaplanamadı' : new Intl.NumberFormat('tr-TR').format(n));
   return [
+    ['Toplam Kitap Sayısı', v(s.totalBooks), `${r.period.referenceText} tarihinde kütüphanede kayıtlı kitaplar`],
+    ['Toplam Üye (Öğrenci) Sayısı', v(s.totalMembers), `${r.period.referenceText} tarihine kadar en az bir kez kitap alan öğrenciler`],
     ['Eklenen Kitap Sayısı', v(s.addedBooks), 'Dönem içinde sisteme kaydedilen kitaplar'],
     ['Ödünç Verilen Kitap Sayısı', v(s.loans), 'Dönem içinde yapılan ödünç verme işlemleri'],
     ['İade Alınan Kitap Sayısı', v(s.returns), 'Dönem içinde yapılan iade işlemleri'],

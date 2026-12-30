@@ -324,6 +324,27 @@ model MailSetting {
   @@map("MailSettings")
 }
 
+/// Eğitim-öğretim yılı raporlarının arşivi (yıl başına tek kayıt; bkz. yearlyreport.service.ts)
+model YearlyReport {
+  id           Int       @id @default(autoincrement())
+  /// Yılın başlangıcı: 2026 = 2026-2027
+  startYear    Int       @unique
+  label        String
+  totalBooks   Int
+  totalMembers Int
+  loanCount    Int
+  returnCount  Int
+  /// Raporun tamamı (JSON): en çok okunan kitaplar, en aktif okuyucular, tür dağılımı, aylık sayılar
+  report       String
+  /// Oluşturulma/güncellenme zamanı; yılın bitişinden sonraysa rapor kesindir ve değişmez
+  savedAt      DateTime
+  /// Yıl sonu e-postasının gönderildiği zaman; doluysa aynı yıl için yeniden gönderilmez
+  mailedAt     DateTime? @map("eposta_gonderildi")
+  createdAt    DateTime  @default(now())
+
+  @@map("yillik_raporlar")
+}
+
 /// İşlem geçmişi: yalnızca eklenir; düzenleme veya silme API'si yoktur.
 /// Parola, oturum anahtarı ve öğrenci kişisel bilgileri yazılmaz.
 model ActivityLog {

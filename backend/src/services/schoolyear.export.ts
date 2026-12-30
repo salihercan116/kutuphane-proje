@@ -6,7 +6,7 @@ import { mebLogo, summaryRows, type SchoolYearReport } from './schoolyear.servic
 
 /**
  * Kütüphane Faaliyet Raporu çıktıları (Excel ve PDF).
- * A4, beyaz zemin, siyah yazı; grafikler siyah-beyaz ve sade. Öğrenci kişisel bilgisi içermez.
+ * A4, beyaz zemin, siyah yazı; grafikler siyah-beyaz ve sade. Yıl raporunda en aktif okuyucular yer alır.
  */
 
 const REPORT_TITLE = 'Kütüphane Faaliyet Raporu';
@@ -120,6 +120,14 @@ export async function buildSchoolYearExcel(r: SchoolYearReport): Promise<Buffer>
       [1, 2, 2, 1],
       r.topBooks.length ? r.topBooks.map((b) => [b.rank, b.name, b.author, b.count]) : [['', 'Bu dönemde ödünç işlemi yapılmadı.', '', '']],
     );
+    if (r.types.length) {
+      section('Türlere Göre Ödünç Dağılımı');
+      table(['Sıra', 'Tür', 'Ödünç Sayısı'], [1, 4, 1], r.types.map((t, i) => [i + 1, t.name, t.count]));
+    }
+    if (r.topReaders.length) {
+      section('En Aktif 10 Okuyucu');
+      table(['Sıra', 'Öğrenci', 'Okul No', 'Ödünç Sayısı'], [1, 2, 2, 1], r.topReaders.map((x) => [x.rank, x.name, x.schoolNo, x.count]));
+    }
     if (r.summary?.inventoryCounts != null) {
       section('Kitap Sayımları');
       table(
@@ -327,6 +335,14 @@ export async function buildSchoolYearPdf(r: SchoolYearReport): Promise<Buffer> {
       r.topBooks.length ? r.topBooks.map((b) => [String(b.rank), b.name, b.author, String(b.count)]) : [['', 'Bu dönemde ödünç işlemi yapılmadı.', '', '']],
       ['center', 'left', 'left', 'right'],
     );
+    if (r.types.length) {
+      heading('Türlere Göre Ödünç Dağılımı');
+      table(['Sıra', 'Tür', 'Ödünç Sayısı'], [8, 76, 16], r.types.map((t, i) => [String(i + 1), t.name, String(t.count)]), ['center', 'left', 'right']);
+    }
+    if (r.topReaders.length) {
+      heading('En Aktif 10 Okuyucu');
+      table(['Sıra', 'Öğrenci', 'Okul No', 'Ödünç Sayısı'], [8, 46, 30, 16], r.topReaders.map((x) => [String(x.rank), x.name, x.schoolNo, String(x.count)]), ['center', 'left', 'left', 'right']);
+    }
     if (r.summary?.inventoryCounts != null) {
       heading('Kitap Sayımları');
       table(

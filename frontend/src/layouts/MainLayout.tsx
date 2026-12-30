@@ -184,7 +184,7 @@ export function MainLayout() {
           </button>
         </li>
       </ul>
-      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.6</div>
+      <div className="px-5 py-3 border-t border-line text-12 text-muted">Sürüm 1.7.7</div>
     </nav>
   );
 
